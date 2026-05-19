@@ -1,0 +1,27 @@
+<main class="hero">
+  <section class="hero__card">
+    <span class="hero__eyebrow">Current Project State</span>
+    <h1>{{ title }}</h1>
+    <p class="hero__lead">
+      Starter fullstack monorepo with a running Spring Boot backend, Angular
+      frontend, and local MySQL setup.
+    </p>
+
+    <div class="hero__grid">
+      <article class="hero__item">
+        <strong>Backend</strong>
+        <span>Spring Boot app with basic REST endpoints and security config</span>
+      </article>
+      <article class="hero__item">
+        <strong>Frontend</strong>
+        <span>Angular starter application running on localhost:4200</span>
+      </article>
+      <article class="hero__item">
+        <strong>Infrastructure</strong>
+        <span>Docker Compose setup with local MySQL for development</span>
+      </article>
+    </div>
+  </section>
+</main>
+
+<router-outlet />
