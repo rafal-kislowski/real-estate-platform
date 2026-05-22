@@ -1,0 +1,32 @@
+package com.rafalkislowski.realestateplatform.backend.property.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import com.rafalkislowski.realestateplatform.backend.property.PropertyMarketType;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyStatus;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyTransactionType;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyType;
+
+public record PropertyResponse(
+		Long id,
+		String title,
+		String city,
+		String country,
+		String region,
+		String street,
+		BigDecimal price,
+		BigDecimal area,
+		Integer rooms,
+		Integer bathrooms,
+		String description,
+		String imageUrl,
+		List<String> imageUrls,
+		PropertyType propertyType,
+		PropertyMarketType marketType,
+		PropertyTransactionType transactionType,
+		PropertyStatus status,
+		LocalDateTime createdAt,
+		LocalDateTime updatedAt) {
+}
