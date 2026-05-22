@@ -1,47 +1,56 @@
 # RealEstatePlatform
 
-Monorepo for a real estate platform project built as a learning portfolio.
+Full-stack real estate platform built as a portfolio project.
 
-## Current State
+## Overview
 
-- `backend/` Spring Boot application with basic security configuration and simple REST endpoints
-- `frontend/` Angular application with a starter UI
-- `docker-compose.yml` with local MySQL
+The project presents a property listing workflow with a Java/Spring Boot backend and an Angular frontend.  
+It is focused on showing practical full-stack development, API design, responsive UI work, and testable application structure.
 
-## Technologies Used Now
+## Features
+
+- Browse property listings
+- View property details with image gallery and lightbox
+- Create, edit, reorder, and delete property listings
+- Responsive UI for desktop and mobile
+- REST API with validation and error handling
+- Backend unit and controller tests
+
+## Tech Stack
 
 - Java 21
 - Spring Boot
 - Spring Security
 - Spring Web
-- Maven
+- Spring Data JPA
 - Angular
 - TypeScript
-- Docker
-- Docker Compose
+- SCSS
 - MySQL
+- Docker Compose
 
 ## Project Structure
 
-```text
-RealEstatePlatform/
-|-- backend/
-|-- frontend/
-|-- docker-compose.yml
-|-- README.md
-`-- .gitignore
+- `backend/` Spring Boot REST API
+- `frontend/` Angular application
+- `docker-compose.yml` local MySQL setup
+
+## Run Locally
+
+### 1. Start MySQL
+
+```powershell
+docker compose up -d
 ```
 
-## Running Locally
-
-### Backend
+### 2. Run backend
 
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-### Frontend
+### 3. Run frontend
 
 ```powershell
 cd frontend
@@ -49,8 +58,16 @@ npm install
 npm run start
 ```
 
-### MySQL
+The frontend runs on `http://localhost:4200` and the backend API on `http://localhost:8080`.
+
+## Testing
 
 ```powershell
-docker compose up -d
+cd backend
+.\mvnw.cmd test
+```
+
+```powershell
+cd frontend
+npm run build
 ```
