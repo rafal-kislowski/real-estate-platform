@@ -1,0 +1,152 @@
+package com.rafalkislowski.realestateplatform.backend.controller;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rafalkislowski.realestateplatform.backend.exception.GlobalExceptionHandler;
+import com.rafalkislowski.realestateplatform.backend.exception.ResourceNotFoundException;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyMarketType;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyStatus;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyTransactionType;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyType;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyService;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyResponse;
+import org.mockito.ArgumentMatchers;
+
+@WebMvcTest(PropertyController.class)
+@AutoConfigureMockMvc(addFilters = false)
+@Import(GlobalExceptionHandler.class)
+class PropertyControllerTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private ObjectMapper objectMapper;
+
+	@MockitoBean
+	private PropertyService propertyService;
+
+	@Test
+	void shouldReturnPropertyList() throws Exception {
+		when(propertyService.findAll()).thenReturn(List.of(propertyResponse(1L, "City apartment")));
+
+		mockMvc.perform(get("/api/properties"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value(1))
+				.andExpect(jsonPath("$[0].title").value("City apartment"))
+				.andExpect(jsonPath("$[0].status").value("ACTIVE"));
+	}
+
+	@Test
+	void shouldReturnNotFoundWhenPropertyDoesNotExist() throws Exception {
+		when(propertyService.findById(99L)).thenThrow(new ResourceNotFoundException("Property with id 99 was not found"));
+
+		mockMvc.perform(get("/api/properties/99"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Property with id 99 was not found"));
+	}
+
+	@Test
+	void shouldValidateCreateRequest() throws Exception {
+		String invalidPayload = objectMapper.writeValueAsString(new java.util.LinkedHashMap<String, Object>() {
+			{
+				put("title", "");
+				put("city", "");
+				put("country", "");
+				put("price", 0);
+				put("area", 0);
+				put("rooms", 0);
+				put("bathrooms", 0);
+				put("description", "");
+				put("propertyType", null);
+				put("marketType", null);
+				put("transactionType", null);
+				put("status", null);
+			}
+		});
+
+		mockMvc.perform(post("/api/properties")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(invalidPayload))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Validation failed"))
+				.andExpect(jsonPath("$.validationErrors.title").exists())
+				.andExpect(jsonPath("$.validationErrors.city").exists())
+				.andExpect(jsonPath("$.validationErrors.country").exists())
+				.andExpect(jsonPath("$.validationErrors.propertyType").exists())
+				.andExpect(jsonPath("$.validationErrors.transactionType").exists())
+				.andExpect(jsonPath("$.validationErrors.status").exists());
+	}
+
+	@Test
+	void shouldReturnBadRequestWhenNonPlotMissesRooms() throws Exception {
+		String payload = """
+				{
+				  "title": "Apartment listing",
+				  "city": "Bialystok",
+				  "country": "Poland",
+				  "price": 500000,
+				  "area": 58.5,
+				  "rooms": null,
+				  "bathrooms": 1,
+				  "description": "Nice apartment",
+				  "propertyType": "APARTMENT",
+				  "marketType": "SECONDARY",
+				  "transactionType": "SALE",
+				  "status": "ACTIVE"
+				}
+				""";
+
+		when(propertyService.create(ArgumentMatchers.any()))
+				.thenThrow(new IllegalArgumentException("Rooms must be greater than 0 for this property type"));
+
+		mockMvc.perform(post("/api/properties")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Rooms must be greater than 0 for this property type"));
+	}
+
+	private PropertyResponse propertyResponse(Long id, String title) {
+		return new PropertyResponse(
+				id,
+				title,
+				"Warsaw",
+				"Poland",
+				"Podlaskie",
+				"ul. Lipowa 12",
+				new BigDecimal("650000.00"),
+				new BigDecimal("57.25"),
+				3,
+				2,
+				"Comfortable apartment",
+				"https://images.example.com/property.jpg",
+				List.of(
+						"https://images.example.com/property.jpg",
+						"https://images.example.com/property-2.jpg"),
+				PropertyType.APARTMENT,
+				PropertyMarketType.SECONDARY,
+				PropertyTransactionType.SALE,
+				PropertyStatus.ACTIVE,
+				LocalDateTime.now(),
+				LocalDateTime.now());
+	}
+}
