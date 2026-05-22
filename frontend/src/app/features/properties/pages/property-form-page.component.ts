@@ -1,0 +1,562 @@
+import { CommonModule, DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, HostListener, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { FormArray, FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+import { ApiErrorResponse, PropertyFormPayload } from '../models/property.model';
+import { PROPERTY_STATUSES, PROPERTY_STATUS_LABELS, PropertyStatus } from '../models/property-status';
+import {
+  PROPERTY_TRANSACTION_TYPES,
+  PROPERTY_TRANSACTION_TYPE_LABELS,
+  PropertyTransactionType
+} from '../models/property-transaction-type';
+import {
+  PROPERTY_MARKET_TYPES,
+  PROPERTY_MARKET_TYPE_LABELS,
+  PROPERTY_TYPES,
+  PROPERTY_TYPE_LABELS,
+  PropertyMarketType,
+  PropertyType
+} from '../models/property-taxonomy';
+import {
+  buildPropertyPath,
+  formatLocation,
+  getPropertyImageUrl,
+  getPropertyImageUrls,
+  parsePropertyIdFromSlug
+} from '../models/property-visuals';
+import { PropertyApiService } from '../services/property-api.service';
+
+type ImageAssetMeta = {
+  name: string;
+  sizeLabel: string;
+};
+
+@Component({
+  selector: 'app-property-form-page',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  templateUrl: './property-form-page.component.html',
+  styleUrl: './property-form-page.component.scss'
+})
+export class PropertyFormPageComponent {
+  private readonly document = inject(DOCUMENT);
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly propertyApiService = inject(PropertyApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly propertySlug = this.route.snapshot.paramMap.get('slug');
+  readonly propertyId = parsePropertyIdFromSlug(this.propertySlug);
+  readonly isEditMode = Number.isFinite(this.propertyId);
+  readonly statuses = PROPERTY_STATUSES;
+  readonly statusLabels = PROPERTY_STATUS_LABELS;
+  readonly propertyTypes = PROPERTY_TYPES;
+  readonly propertyTypeLabels = PROPERTY_TYPE_LABELS;
+  readonly marketTypes = PROPERTY_MARKET_TYPES;
+  readonly marketTypeLabels = PROPERTY_MARKET_TYPE_LABELS;
+  readonly transactionTypes = PROPERTY_TRANSACTION_TYPES;
+  readonly transactionTypeLabels = PROPERTY_TRANSACTION_TYPE_LABELS;
+
+  readonly form = this.formBuilder.group({
+    title: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(120)]),
+    country: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(80)]),
+    city: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(80)]),
+    region: this.formBuilder.nonNullable.control('', [Validators.maxLength(120)]),
+    street: this.formBuilder.nonNullable.control('', [Validators.maxLength(160)]),
+    price: this.formBuilder.nonNullable.control(0, [Validators.required, Validators.min(1)]),
+    area: this.formBuilder.nonNullable.control(0, [Validators.required, Validators.min(1)]),
+    rooms: this.formBuilder.control<number | null>(1, [Validators.required, Validators.min(1)]),
+    bathrooms: this.formBuilder.control<number | null>(1, [Validators.required, Validators.min(1)]),
+    description: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(2000)]),
+    imageUrls: this.formBuilder.array([]),
+    propertyType: this.formBuilder.nonNullable.control('APARTMENT' as PropertyType, [Validators.required]),
+    marketType: this.formBuilder.nonNullable.control('SECONDARY' as PropertyMarketType, [Validators.required]),
+    transactionType: this.formBuilder.nonNullable.control('SALE' as PropertyTransactionType, [Validators.required]),
+    status: this.formBuilder.nonNullable.control('ACTIVE' as PropertyStatus, [Validators.required])
+  });
+
+  isSaving = false;
+  isLoading = this.isEditMode;
+  errorMessage = '';
+  validationErrors: Record<string, string> = {};
+  draggedImageIndex: number | null = null;
+  dragOverImageIndex: number | null = null;
+  activeImageEditorIndex: number | null = null;
+  readonly imageAssetMeta: Array<ImageAssetMeta | null> = [null];
+
+  get imageUrlsArray(): FormArray {
+    return this.form.controls.imageUrls;
+  }
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.toggleDocumentScroll(false);
+    });
+
+    this.form.controls.propertyType.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((propertyType) => {
+        this.applyPropertyTypeRules(propertyType);
+      });
+
+    this.applyPropertyTypeRules(this.form.controls.propertyType.value);
+
+    if (this.isEditMode) {
+      this.loadProperty(this.propertyId);
+    }
+  }
+
+  isPlotSelected(): boolean {
+    return this.form.controls.propertyType.value === 'PLOT';
+  }
+
+  addImageField(initialValue = ''): void {
+    if (this.imageUrlsArray.length >= 12) {
+      return;
+    }
+
+    this.imageUrlsArray.push(this.createImageControl(initialValue));
+    this.imageAssetMeta.push(this.createRemoteMeta(initialValue));
+  }
+
+  removeImageField(index: number): void {
+    this.imageUrlsArray.removeAt(index);
+    this.imageAssetMeta.splice(index, 1);
+
+    if (this.activeImageEditorIndex === index) {
+      this.closeImageEditor();
+    } else if (this.activeImageEditorIndex !== null && this.activeImageEditorIndex > index) {
+      this.activeImageEditorIndex -= 1;
+    }
+  }
+
+  handleImageDragStart(index: number): void {
+    this.draggedImageIndex = index;
+    this.dragOverImageIndex = null;
+  }
+
+  handleImageDragOver(index: number): void {
+    this.dragOverImageIndex = index;
+  }
+
+  handleImageDrop(targetIndex: number): void {
+    if (this.draggedImageIndex === null || this.draggedImageIndex === targetIndex) {
+      this.draggedImageIndex = null;
+      this.dragOverImageIndex = null;
+      return;
+    }
+
+    this.moveImage(this.draggedImageIndex, targetIndex);
+    this.draggedImageIndex = null;
+    this.dragOverImageIndex = null;
+  }
+
+  handleImageDragEnd(): void {
+    this.draggedImageIndex = null;
+    this.dragOverImageIndex = null;
+  }
+
+  previewImageAt(index: number): string {
+    const imageUrl = this.imageUrlsArray.at(index)?.value?.trim();
+    return imageUrl || this.previewPrimaryImageUrl();
+  }
+
+  galleryFieldError(index: number): string {
+    const control = this.imageUrlsArray.at(index);
+    if (!control.touched || !control.errors) {
+      return '';
+    }
+
+    if (control.errors['maxlength']) {
+      return 'This value is too long.';
+    }
+
+    if (control.errors['imageLoad']) {
+      return 'Image could not be loaded from this URL.';
+    }
+
+    return '';
+  }
+
+  hasImageAt(index: number): boolean {
+    return !!this.imageUrlsArray.at(index)?.value?.trim();
+  }
+
+  openImageEditor(index: number): void {
+    this.activeImageEditorIndex = index;
+    this.toggleDocumentScroll(true);
+  }
+
+  closeImageEditor(): void {
+    this.activeImageEditorIndex = null;
+    this.toggleDocumentScroll(false);
+  }
+
+  addImageFieldAndOpenEditor(): void {
+    if (this.imageUrlsArray.length >= 12) {
+      return;
+    }
+
+    this.addImageField();
+    this.openImageEditor(this.imageUrlsArray.length - 1);
+  }
+
+  editorImageControl(): FormControl<string> | null {
+    if (this.activeImageEditorIndex === null) {
+      return null;
+    }
+
+    return this.imageUrlsArray.at(this.activeImageEditorIndex) as FormControl<string>;
+  }
+
+  editorImagePreviewUrl(): string {
+    if (this.activeImageEditorIndex === null) {
+      return this.previewPrimaryImageUrl();
+    }
+
+    return this.previewImageAt(this.activeImageEditorIndex);
+  }
+
+  editorImageMeta(): ImageAssetMeta | null {
+    if (this.activeImageEditorIndex === null) {
+      return null;
+    }
+
+    return this.imageAssetMeta[this.activeImageEditorIndex] ?? this.createRemoteMeta(this.getImageControl(this.activeImageEditorIndex).value);
+  }
+
+  async refreshImageMeta(index: number): Promise<void> {
+    const imageUrl = this.getImageControl(index).value.trim();
+
+    if (!imageUrl) {
+      this.imageAssetMeta[index] = null;
+      this.clearImageLoadError(this.getImageControl(index));
+      return;
+    }
+
+    this.imageAssetMeta[index] = this.createRemoteMeta(imageUrl);
+    await this.validateImageControl(index);
+  }
+
+  async submit(): Promise<void> {
+    this.errorMessage = '';
+    this.validationErrors = {};
+
+    const areImagesValid = await this.validateAllImageControls();
+
+    if (this.form.invalid || !areImagesValid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.isSaving = true;
+    const payload = this.buildPayload();
+    const request$ = this.isEditMode
+      ? this.propertyApiService.updateProperty(Number(this.propertyId), payload)
+      : this.propertyApiService.createProperty(payload);
+
+    request$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (property) => {
+          void this.router.navigate(buildPropertyPath(property));
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isSaving = false;
+          this.handleHttpError(error);
+        }
+      });
+  }
+
+  fieldError(fieldName: Exclude<keyof typeof this.form.controls, 'imageUrls'>): string {
+    const control = this.form.controls[fieldName];
+
+    if (this.validationErrors[fieldName]) {
+      return this.validationErrors[fieldName];
+    }
+
+    if (!control.touched || !control.errors) {
+      return '';
+    }
+
+    if (control.errors['required']) {
+      return 'This field is required.';
+    }
+
+    if (control.errors['maxlength']) {
+      return 'This value is too long.';
+    }
+
+    if (control.errors['min']) {
+      return 'Value must be greater than 0.';
+    }
+
+    return '';
+  }
+
+  previewImageUrls(): string[] {
+    const propertyId = Number.isFinite(this.propertyId) ? this.propertyId : 0;
+    const imageUrls = this.normalizedImageUrls();
+
+    return getPropertyImageUrls({
+      id: propertyId,
+      imageUrl: imageUrls[0] ?? '',
+      imageUrls
+    });
+  }
+
+  previewPrimaryImageUrl(): string {
+    const propertyId = Number.isFinite(this.propertyId) ? this.propertyId : 0;
+    const imageUrls = this.normalizedImageUrls();
+
+    return getPropertyImageUrl({
+      id: propertyId,
+      imageUrl: imageUrls[0] ?? '',
+      imageUrls
+    });
+  }
+
+  previewLocation(): string {
+    return formatLocation({
+      country: this.form.controls.country.value || 'Country',
+      city: this.form.controls.city.value || 'City',
+      region: this.form.controls.region.value || null,
+      street: this.form.controls.street.value || null
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  handleEscape(): void {
+    if (this.activeImageEditorIndex !== null) {
+      this.closeImageEditor();
+    }
+  }
+
+  private createImageControl(initialValue = '') {
+    return this.formBuilder.nonNullable.control(initialValue, [Validators.maxLength(500)]);
+  }
+
+  private async validateAllImageControls(): Promise<boolean> {
+    const validationResults = await Promise.all(
+      this.imageUrlsArray.controls.map((_, index) => this.validateImageControl(index))
+    );
+
+    return validationResults.every(Boolean);
+  }
+
+  private async validateImageControl(index: number): Promise<boolean> {
+    const control = this.getImageControl(index);
+    const imageUrl = control.value.trim();
+
+    if (!imageUrl) {
+      this.clearImageLoadError(control);
+      return true;
+    }
+
+    const isLoadable = await this.canLoadImage(imageUrl);
+
+    if (isLoadable) {
+      this.clearImageLoadError(control);
+      return true;
+    }
+
+    this.setImageLoadError(control);
+    return false;
+  }
+
+  private normalizedImageUrls(): string[] {
+    return this.imageUrlsArray.getRawValue()
+      .map((imageUrl) => imageUrl.trim())
+      .filter(Boolean);
+  }
+
+  private buildPayload(): PropertyFormPayload {
+    const imageUrls = this.normalizedImageUrls();
+
+    return {
+      title: this.form.controls.title.value,
+      country: this.form.controls.country.value,
+      city: this.form.controls.city.value,
+      region: this.form.controls.region.value,
+      street: this.form.controls.street.value,
+      price: this.form.controls.price.value,
+      area: this.form.controls.area.value,
+      rooms: this.form.controls.rooms.value,
+      bathrooms: this.form.controls.bathrooms.value,
+      description: this.form.controls.description.value,
+      imageUrl: imageUrls[0] ?? '',
+      imageUrls,
+      propertyType: this.form.controls.propertyType.value,
+      marketType: this.form.controls.marketType.value,
+      transactionType: this.form.controls.transactionType.value,
+      status: this.form.controls.status.value
+    };
+  }
+
+  private moveImage(sourceIndex: number, targetIndex: number): void {
+    const sourceControl = this.imageUrlsArray.at(sourceIndex);
+    const targetControl = this.imageUrlsArray.at(targetIndex);
+    const sourceMeta = this.imageAssetMeta[sourceIndex] ?? null;
+    const targetMeta = this.imageAssetMeta[targetIndex] ?? null;
+
+    this.imageUrlsArray.setControl(sourceIndex, targetControl);
+    this.imageUrlsArray.setControl(targetIndex, sourceControl);
+    this.imageAssetMeta[sourceIndex] = targetMeta;
+    this.imageAssetMeta[targetIndex] = sourceMeta;
+    this.imageUrlsArray.markAsDirty();
+
+    if (this.activeImageEditorIndex === sourceIndex) {
+      this.activeImageEditorIndex = targetIndex;
+      return;
+    }
+
+    if (this.activeImageEditorIndex === targetIndex) {
+      this.activeImageEditorIndex = sourceIndex;
+    }
+  }
+
+  private loadProperty(id: number): void {
+    this.propertyApiService.getProperty(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (property) => {
+          const imageUrls = property.imageUrls?.length ? property.imageUrls : (property.imageUrl ? [property.imageUrl] : []);
+
+          this.form.patchValue({
+            title: property.title,
+            country: property.country,
+            city: property.city,
+            region: property.region ?? '',
+            street: property.street ?? '',
+            price: property.price,
+            area: property.area,
+            rooms: property.rooms ?? null,
+            bathrooms: property.bathrooms ?? null,
+            description: property.description,
+            propertyType: property.propertyType,
+            marketType: property.marketType,
+            transactionType: property.transactionType,
+            status: property.status
+          });
+
+          this.imageUrlsArray.clear();
+          this.imageAssetMeta.length = 0;
+          imageUrls.forEach((imageUrl) => this.imageUrlsArray.push(this.createImageControl(imageUrl)));
+          imageUrls.forEach((imageUrl) => this.imageAssetMeta.push(this.createRemoteMeta(imageUrl)));
+
+          this.isLoading = false;
+        },
+        error: () => {
+          this.errorMessage = 'Could not load the property for editing.';
+          this.isLoading = false;
+        }
+      });
+  }
+
+  private handleHttpError(error: HttpErrorResponse): void {
+    const apiError = error.error as ApiErrorResponse | undefined;
+    this.errorMessage = apiError?.message ?? 'Could not save the property.';
+    this.validationErrors = apiError?.validationErrors ?? {};
+  }
+
+  private applyPropertyTypeRules(propertyType: PropertyType): void {
+    const roomsControl = this.form.controls.rooms;
+    const bathroomsControl = this.form.controls.bathrooms;
+
+    if (propertyType === 'PLOT') {
+      roomsControl.setValue(null, { emitEvent: false });
+      bathroomsControl.setValue(null, { emitEvent: false });
+      roomsControl.clearValidators();
+      bathroomsControl.clearValidators();
+    } else {
+      roomsControl.setValidators([Validators.required, Validators.min(1)]);
+      bathroomsControl.setValidators([Validators.required, Validators.min(1)]);
+
+      if (roomsControl.value === null || roomsControl.value < 1) {
+        roomsControl.setValue(1, { emitEvent: false });
+      }
+
+      if (bathroomsControl.value === null || bathroomsControl.value < 1) {
+        bathroomsControl.setValue(1, { emitEvent: false });
+      }
+    }
+
+    roomsControl.updateValueAndValidity({ emitEvent: false });
+    bathroomsControl.updateValueAndValidity({ emitEvent: false });
+  }
+
+  private getImageControl(index: number): FormControl<string> {
+    return this.imageUrlsArray.at(index) as FormControl<string>;
+  }
+
+  private setImageLoadError(control: FormControl<string>): void {
+    control.setErrors({
+      ...(control.errors ?? {}),
+      imageLoad: true
+    });
+  }
+
+  private clearImageLoadError(control: FormControl<string>): void {
+    if (!control.errors?.['imageLoad']) {
+      return;
+    }
+
+    const { imageLoad, ...remainingErrors } = control.errors;
+    void imageLoad;
+    control.setErrors(Object.keys(remainingErrors).length ? remainingErrors : null);
+  }
+
+  private createRemoteMeta(imageUrl: string): ImageAssetMeta | null {
+    const normalizedUrl = imageUrl.trim();
+    if (!normalizedUrl) {
+      return null;
+    }
+
+    try {
+      const parsedUrl = new URL(normalizedUrl);
+      const fileName = parsedUrl.pathname.split('/').filter(Boolean).pop() || parsedUrl.hostname;
+      return {
+        name: decodeURIComponent(fileName),
+        sizeLabel: '-'
+      };
+    } catch {
+      return {
+        name: 'Manual URL',
+        sizeLabel: '-'
+      };
+    }
+  }
+
+  private canLoadImage(imageUrl: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      const image = new Image();
+      let settled = false;
+
+      const finalize = (result: boolean) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        window.clearTimeout(timeoutId);
+        image.onload = null;
+        image.onerror = null;
+        resolve(result);
+      };
+
+      const timeoutId = window.setTimeout(() => finalize(false), 5000);
+
+      image.onload = () => finalize(true);
+      image.onerror = () => finalize(false);
+      image.src = imageUrl;
+    });
+  }
+
+  private toggleDocumentScroll(shouldLock: boolean): void {
+    this.document.body.style.overflow = shouldLock ? 'hidden' : '';
+  }
+}

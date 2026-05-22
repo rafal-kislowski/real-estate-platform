@@ -1,0 +1,367 @@
+@if (isLoading) {
+  <section class="form-card">
+    <p>Loading listing...</p>
+  </section>
+} @else {
+  <section class="form-card">
+    <div class="form-card__header">
+      <div>
+        <h1>{{ isEditMode ? 'Update property listing' : 'Add property listing' }}</h1>
+      </div>
+
+      <a class="ui-btn ui-btn--secondary" routerLink="/properties">Back to list</a>
+    </div>
+
+    @if (errorMessage) {
+      <div class="form-card__alert">{{ errorMessage }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="property-form">
+      <section class="form-section">
+        <div class="form-section__header">
+          <h2>Overview</h2>
+        </div>
+
+        <div class="property-form__row property-form__row--triple">
+          <label class="property-form__field property-form__field--span-2">
+            <span>Title</span>
+            <input type="text" formControlName="title" />
+            @if (fieldError('title')) {
+              <small>{{ fieldError('title') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>Price (PLN)</span>
+            <input type="number" formControlName="price" min="1" />
+            @if (fieldError('price')) {
+              <small>{{ fieldError('price') }}</small>
+            }
+          </label>
+        </div>
+
+        <div class="property-form__row property-form__row--quad">
+          <label>
+            <span>Property type</span>
+            <select formControlName="propertyType">
+              @for (propertyType of propertyTypes; track propertyType) {
+                <option [value]="propertyType">{{ propertyTypeLabels[propertyType] }}</option>
+              }
+            </select>
+            @if (fieldError('propertyType')) {
+              <small>{{ fieldError('propertyType') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>Transaction</span>
+            <select formControlName="transactionType">
+              @for (transactionType of transactionTypes; track transactionType) {
+                <option [value]="transactionType">{{ transactionTypeLabels[transactionType] }}</option>
+              }
+            </select>
+            @if (fieldError('transactionType')) {
+              <small>{{ fieldError('transactionType') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>Market</span>
+            <select formControlName="marketType">
+              @for (marketType of marketTypes; track marketType) {
+                <option [value]="marketType">{{ marketTypeLabels[marketType] }}</option>
+              }
+            </select>
+            @if (fieldError('marketType')) {
+              <small>{{ fieldError('marketType') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>Status</span>
+            <select formControlName="status">
+              @for (status of statuses; track status) {
+                <option [value]="status">{{ statusLabels[status] }}</option>
+              }
+            </select>
+            @if (fieldError('status')) {
+              <small>{{ fieldError('status') }}</small>
+            }
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section__header">
+          <h2>Location</h2>
+        </div>
+
+        <div class="property-form__row">
+          <label>
+            <span>Country</span>
+            <input type="text" formControlName="country" />
+            @if (fieldError('country')) {
+              <small>{{ fieldError('country') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>City</span>
+            <input type="text" formControlName="city" />
+            @if (fieldError('city')) {
+              <small>{{ fieldError('city') }}</small>
+            }
+          </label>
+        </div>
+
+        <div class="property-form__row">
+          <label>
+            <span>Region / State / County</span>
+            <input type="text" formControlName="region" />
+            @if (fieldError('region')) {
+              <small>{{ fieldError('region') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>Street</span>
+            <input type="text" formControlName="street" />
+            @if (fieldError('street')) {
+              <small>{{ fieldError('street') }}</small>
+            }
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section__header">
+          <h2>Property Details</h2>
+        </div>
+
+        @if (isPlotSelected()) {
+          <div class="property-form__row">
+            <label class="property-form__field--span-2">
+              <span>Area (sq m)</span>
+              <input type="number" formControlName="area" min="0.01" step="0.01" />
+              @if (fieldError('area')) {
+                <small>{{ fieldError('area') }}</small>
+              }
+            </label>
+          </div>
+        } @else {
+          <div class="property-form__row property-form__row--triple">
+            <label>
+              <span>Area (sq m)</span>
+              <input type="number" formControlName="area" min="0.01" step="0.01" />
+              @if (fieldError('area')) {
+                <small>{{ fieldError('area') }}</small>
+              }
+            </label>
+
+            <label>
+              <span>Rooms</span>
+              <input type="number" formControlName="rooms" min="1" />
+              @if (fieldError('rooms')) {
+                <small>{{ fieldError('rooms') }}</small>
+              }
+            </label>
+
+            <label>
+              <span>Bathrooms</span>
+              <input type="number" formControlName="bathrooms" min="1" />
+              @if (fieldError('bathrooms')) {
+                <small>{{ fieldError('bathrooms') }}</small>
+              }
+            </label>
+          </div>
+        }
+      </section>
+
+      <section class="form-section">
+        <div class="form-section__header">
+          <h2>Presentation</h2>
+        </div>
+
+        <div class="property-form__presentation">
+          <div class="property-form__presentation-fields">
+            <div class="property-form__gallery-manager">
+              <div class="property-form__gallery-header">
+                <div class="property-form__gallery-copy">
+                  <span class="property-form__gallery-title">Gallery images</span>
+                  <p>Add up to 12 images. Drag to reorder. Click any tile to edit the image source.</p>
+                </div>
+                <div class="property-form__gallery-meta">
+                  <span class="property-form__gallery-count">{{ imageUrlsArray.length }}/12 images</span>
+                  <span class="property-form__gallery-hint">Drag and drop to reorder</span>
+                </div>
+              </div>
+
+              <div class="property-form__gallery-list" formArrayName="imageUrls">
+                @for (imageControl of imageUrlsArray.controls; track imageControl; let index = $index) {
+                  <article
+                    class="property-form__gallery-item"
+                    [class.property-form__gallery-item--dragging]="draggedImageIndex === index"
+                    [class.property-form__gallery-item--drag-over]="dragOverImageIndex === index"
+                    [class.property-form__gallery-item--cover]="index === 0"
+                    draggable="true"
+                    (dragstart)="handleImageDragStart(index)"
+                    (dragover)="$event.preventDefault()"
+                    (dragenter)="handleImageDragOver(index)"
+                    (drop)="handleImageDrop(index)"
+                    (dragend)="handleImageDragEnd()"
+                  >
+                    <button type="button" class="property-form__gallery-tile" (click)="openImageEditor(index)">
+                      <div class="property-form__gallery-thumb">
+                        @if (hasImageAt(index)) {
+                          <img [src]="previewImageAt(index)" [alt]="'Property image ' + (index + 1)" />
+                        } @else {
+                          <div class="property-form__gallery-empty">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                              <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                              <circle cx="9" cy="9" r="2"></circle>
+                              <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                            </svg>
+                            <strong>No image</strong>
+                            <span>Add image URL</span>
+                          </div>
+                        }
+                      </div>
+
+                      <div class="property-form__gallery-overlay">
+                        <span class="property-form__gallery-overlay-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24">
+                            <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path>
+                            <path d="m15 5 4 4"></path>
+                          </svg>
+                        </span>
+                        <span class="property-form__gallery-overlay-copy">
+                          <strong>Edit image</strong>
+                          <span>Update image URL</span>
+                        </span>
+                      </div>
+
+                      @if (index === 0) {
+                        <span class="property-form__gallery-badge">Cover</span>
+                      }
+
+                      <span class="property-form__gallery-index">{{ index + 1 }}</span>
+                    </button>
+                  </article>
+                }
+
+                @if (imageUrlsArray.length < 12) {
+                  <button type="button" class="property-form__gallery-add-card" (click)="addImageFieldAndOpenEditor()">
+                    <span class="property-form__gallery-add-icon">+</span>
+                    <strong>Add image</strong>
+                    <span>URL only</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <label class="property-form__description-field">
+              <span>Description</span>
+              <textarea rows="8" formControlName="description"></textarea>
+              <small class="property-form__description-hint">
+                Use empty lines for paragraphs, `-` for bullet points, or `1.` for numbered lists.
+              </small>
+              @if (fieldError('description')) {
+                <small>{{ fieldError('description') }}</small>
+              }
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <div class="form-card__actions">
+        <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSaving">
+          {{ isSaving ? 'Saving...' : (isEditMode ? 'Update listing' : 'Create listing') }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  @if (activeImageEditorIndex !== null) {
+    <div class="gallery-editor-modal" (click)="closeImageEditor()">
+      <section class="gallery-editor-modal__dialog" (click)="$event.stopPropagation()">
+        <button type="button" class="gallery-editor-modal__close" (click)="closeImageEditor()" aria-label="Close image editor">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6 18 18"></path>
+            <path d="M18 6 6 18"></path>
+          </svg>
+        </button>
+
+        <div class="gallery-editor-modal__layout">
+          <div class="gallery-editor-modal__visual">
+            <div class="gallery-editor-modal__stage">
+              @if (hasImageAt(activeImageEditorIndex)) {
+                <img [src]="editorImagePreviewUrl()" alt="Selected property image preview" />
+              } @else {
+                <div class="gallery-editor-modal__empty">
+                  <span class="gallery-editor-modal__empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                      <circle cx="9" cy="9" r="2"></circle>
+                      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                    </svg>
+                  </span>
+                  <strong>No image selected</strong>
+                  <span>Paste a direct image URL to preview it here.</span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="gallery-editor-modal__panel">
+            <div class="gallery-editor-modal__header">
+              <div>
+                <h3>Photo {{ activeImageEditorIndex + 1 }}</h3>
+                <p>Paste or update the image URL, or remove this slot from the gallery.</p>
+              </div>
+            </div>
+
+            @if (editorImageMeta(); as imageMeta) {
+              <div class="gallery-editor-modal__meta">
+                <article>
+                  <span>Name</span>
+                  <strong>{{ imageMeta.name }}</strong>
+                </article>
+                <article>
+                  <span>Size</span>
+                  <strong>{{ imageMeta.sizeLabel }}</strong>
+                </article>
+              </div>
+            }
+
+            @if (editorImageControl(); as editorControl) {
+              <label class="gallery-editor-modal__field">
+                <span>Image URL</span>
+                <input
+                  type="url"
+                  [formControl]="editorControl"
+                  placeholder="https://example.com/property-photo.jpg"
+                  (blur)="refreshImageMeta(activeImageEditorIndex)"
+                />
+                @if (galleryFieldError(activeImageEditorIndex)) {
+                  <small>{{ galleryFieldError(activeImageEditorIndex) }}</small>
+                }
+              </label>
+            }
+
+            <div class="gallery-editor-modal__inline-actions">
+              <button type="button" class="ui-btn ui-btn--danger" (click)="removeImageField(activeImageEditorIndex)">
+                Remove image
+              </button>
+            </div>
+
+            <div class="gallery-editor-modal__actions">
+              <button type="button" class="ui-btn ui-btn--secondary" (click)="closeImageEditor()">
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+}

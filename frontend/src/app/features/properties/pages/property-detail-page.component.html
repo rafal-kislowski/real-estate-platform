@@ -1,0 +1,390 @@
+@if (isLoading) {
+  <section class="detail-page">
+    <section class="detail-shell">
+      <p>Loading listing details...</p>
+    </section>
+  </section>
+} @else if (errorMessage) {
+  <section class="detail-page">
+    <section class="detail-shell detail-shell--error">
+      <p>{{ errorMessage }}</p>
+      <a class="ui-btn ui-btn--secondary" routerLink="/properties">Back to list</a>
+    </section>
+  </section>
+} @else if (property) {
+  <section class="detail-page">
+    <section class="detail-shell">
+      <div class="detail-top-layout">
+        <div class="detail-top-main">
+          <section class="detail-panel detail-hero-card">
+            <div class="detail-gallery">
+              <div
+                #mainEmblaViewport
+                class="detail-gallery__viewport"
+                [class.detail-gallery__viewport--empty]="!hasGalleryImages(property)"
+              >
+                @if (hasGalleryImages(property)) {
+                  <div class="detail-gallery__container">
+                    @for (imageUrl of galleryImageUrlsFor(property); track imageUrl) {
+                      <div class="detail-gallery__slide" (click)="openLightbox($index)">
+                        <img [src]="imageUrl" [alt]="property.title" />
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="detail-gallery__empty">
+                    <span class="detail-gallery__empty-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                        <circle cx="9" cy="9" r="2"></circle>
+                        <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                      </svg>
+                    </span>
+                    <strong>No images available</strong>
+                    <span>This listing does not include a photo gallery yet.</span>
+                  </div>
+                }
+
+                @if (hasMultipleImages(property)) {
+                  <button
+                    type="button"
+                    class="detail-gallery__nav detail-gallery__nav--prev"
+                    (click)="showPreviousImage()"
+                    aria-label="Show previous image"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14.5 5.5 8 12l6.5 6.5" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="detail-gallery__nav detail-gallery__nav--next"
+                    (click)="showNextImage()"
+                    aria-label="Show next image"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M9.5 5.5 16 12l-6.5 6.5" />
+                    </svg>
+                  </button>
+
+                  <div class="detail-gallery__dots" role="tablist" aria-label="Property gallery navigation">
+                    @for (imageUrl of galleryImageUrlsFor(property); track imageUrl; let index = $index) {
+                      <button
+                        type="button"
+                        class="detail-gallery__dot"
+                        [class.detail-gallery__dot--active]="index === currentImageIndex"
+                        (click)="selectImage(index)"
+                        [attr.aria-label]="'Show image ' + (index + 1)"
+                        [attr.aria-pressed]="index === currentImageIndex"
+                      ></button>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+
+            <div class="detail-header">
+              <div class="detail-header__main">
+                <div class="detail-header__badges">
+                  <span class="detail-header__badge">{{ propertyTypeLabels[property.propertyType] }}</span>
+                  <span class="detail-header__badge detail-header__badge--soft">{{ transactionTypeLabels[property.transactionType] }}</span>
+                </div>
+
+                <div class="detail-header__title-row">
+                  <h1>{{ property.title }}</h1>
+                </div>
+
+                <p class="detail-header__location">
+                  <app-lucide-icon name="map-pin" />
+                  <span>{{ locationLabelFor(property) }}</span>
+                </p>
+              </div>
+
+              <div class="detail-header__price">
+                <strong class="detail-header__price-value">
+                  <span>{{ formattedPriceParts(property.price).amount }}</span>
+                  <small>{{ formattedPriceParts(property.price).currency }}</small>
+                </strong>
+                @if (formattedPricePerSquareMeter(property)) {
+                  <span class="detail-header__price-meta">{{ formattedPricePerSquareMeter(property) }}</span>
+                }
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="detail-top-sidebar">
+          <section class="detail-panel detail-agent-card">
+            <h2 class="detail-section__title">Agent Information</h2>
+
+            <div class="detail-agent-card__identity">
+              <div class="detail-agent-card__avatar" aria-hidden="true">AC</div>
+
+              <div class="detail-agent-card__identity-copy">
+                <strong>Alex Carter</strong>
+                <span>Listing Agent</span>
+              </div>
+            </div>
+
+            <div class="detail-agent-card__details">
+              <div class="detail-agent-card__contact-stack" aria-label="Agent contact options">
+                <a class="detail-agent-card__contact-row detail-agent-card__contact-row--phone" href="tel:+15550102468">
+                  <span class="detail-agent-card__contact-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <path d="M13 2a9 9 0 0 1 9 9"></path>
+                      <path d="M13 6a5 5 0 0 1 5 5"></path>
+                      <path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"></path>
+                    </svg>
+                  </span>
+                  <span class="detail-agent-card__contact-copy">
+                    <strong>Call</strong>
+                    <span>+1 (555) 010-2468</span>
+                  </span>
+                </a>
+
+                <a class="detail-agent-card__contact-row detail-agent-card__contact-row--email" href="mailto:listings@example.com">
+                  <span class="detail-agent-card__contact-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"></path>
+                      <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                    </svg>
+                  </span>
+                  <span class="detail-agent-card__contact-copy">
+                    <strong>Email</strong>
+                    <span>listings&#64;example.com</span>
+                  </span>
+                </a>
+              </div>
+            </div>
+
+            <div class="detail-agent-card__form">
+              <h3 class="detail-section__title">Contact form</h3>
+
+              <div class="detail-agent-card__fields">
+                <input type="text" placeholder="Full Name" />
+                <input type="text" placeholder="Phone Number" />
+                <input type="email" placeholder="Email Address" />
+                <textarea rows="6" [placeholder]="inquiryMessageTemplateFor(property)"></textarea>
+              </div>
+
+              <button type="button" class="ui-btn ui-btn--primary detail-agent-card__submit">Submit Request</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div class="detail-main">
+        <section class="detail-panel detail-panel--overview">
+          <h2 class="detail-section__title">Quick overview</h2>
+          <div class="detail-overview-row">
+            <article class="detail-overview-item">
+              <app-lucide-icon name="hash" />
+              <div>
+                <span>ID</span>
+                <strong>#{{ property.id }}</strong>
+              </div>
+            </article>
+            @if (property.rooms !== null) {
+              <article class="detail-overview-item">
+                <app-lucide-icon name="bed-double" />
+                <div>
+                  <span>Rooms</span>
+                  <strong>x {{ property.rooms }}</strong>
+                </div>
+              </article>
+            }
+            @if (property.bathrooms !== null) {
+              <article class="detail-overview-item">
+                <app-lucide-icon name="bath" />
+                <div>
+                  <span>Bathrooms</span>
+                  <strong>x {{ property.bathrooms }}</strong>
+                </div>
+              </article>
+            }
+            <article class="detail-overview-item">
+              <app-lucide-icon name="ruler" />
+              <div>
+                <span>Area</span>
+                <strong>{{ areaLabelFor(property) }}</strong>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="detail-section">
+          <h2 class="detail-section__title">Description</h2>
+          <div class="detail-section__description">
+            @for (block of descriptionBlocks; track $index) {
+              @if (block.type === 'paragraph') {
+                <p>
+                  @for (line of block.lines; track $index) {
+                    {{ line }}
+                    @if (!$last) {
+                      <br />
+                    }
+                  }
+                </p>
+              } @else if (block.ordered) {
+                <ol>
+                  @for (item of block.items; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ol>
+              } @else {
+                <ul>
+                  @for (item of block.items; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              }
+            }
+          </div>
+        </section>
+
+        <section class="detail-section">
+          <h2 class="detail-section__title">Address</h2>
+          <div class="detail-facts detail-facts--address">
+            <article>
+              <span>Country</span>
+              <strong>{{ detailValue(property.country) }}</strong>
+            </article>
+            <article>
+              <span>City</span>
+              <strong>{{ detailValue(property.city) }}</strong>
+            </article>
+            <article>
+              <span>Region</span>
+              <strong>{{ detailValue(property.region) }}</strong>
+            </article>
+            <article>
+              <span>Street</span>
+              <strong>{{ detailValue(property.street) }}</strong>
+            </article>
+          </div>
+        </section>
+      </div>
+    </section>
+  </section>
+
+  <div class="detail-actions-rail">
+    <div class="detail-actions-rail__panel" [class.detail-actions-rail__panel--open]="isActionsMenuOpen">
+      <button
+        type="button"
+        class="detail-actions-rail__trigger"
+        [class.detail-actions-rail__trigger--active]="isActionsMenuOpen"
+        (click)="toggleActionsMenu()"
+        aria-label="Open listing actions"
+        [attr.aria-expanded]="isActionsMenuOpen"
+      >
+        <span class="detail-actions-rail__trigger-label">Manage</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="6" y1="5" x2="6" y2="19" />
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="18" y1="5" x2="18" y2="19" />
+          <circle cx="6" cy="9" r="2" />
+          <circle cx="12" cy="15" r="2" />
+          <circle cx="18" cy="11" r="2" />
+        </svg>
+      </button>
+
+      @if (isActionsMenuOpen) {
+        <div class="detail-actions-rail__menu">
+          <a class="detail-actions-rail__item" [routerLink]="propertyEditPath(property)" (click)="closeActionsMenu()">
+            Edit listing
+          </a>
+          <button
+            type="button"
+            class="detail-actions-rail__item detail-actions-rail__item--danger"
+            (click)="deleteProperty()"
+          >
+            Delete listing
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+
+  @if (isActionsMenuOpen) {
+    <button
+      type="button"
+      class="detail-actions-rail__backdrop"
+      (click)="closeActionsMenu()"
+      aria-label="Close listing actions"
+    ></button>
+  }
+
+  @if (isLightboxOpen) {
+    <div class="detail-lightbox" (click)="closeLightbox()">
+      <div class="detail-lightbox__shell" (click)="$event.stopPropagation()">
+        <button
+          type="button"
+          class="detail-lightbox__close"
+          (click)="closeLightbox()"
+          aria-label="Close fullscreen gallery"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6 18 18" />
+            <path d="M18 6 6 18" />
+          </svg>
+        </button>
+
+        @if (property) {
+          <div class="detail-lightbox__content">
+            <div #lightboxEmblaViewport class="detail-lightbox__stage">
+              <div class="detail-lightbox__container">
+                @for (imageUrl of galleryImageUrlsFor(property); track imageUrl) {
+                  <div class="detail-lightbox__slide">
+                    <img [src]="imageUrl" [alt]="property.title + ' fullscreen image'" />
+                  </div>
+                }
+              </div>
+
+              @if (hasMultipleImages(property)) {
+                <button
+                  type="button"
+                  class="detail-lightbox__nav detail-lightbox__nav--prev"
+                  (click)="showPreviousLightbox()"
+                  aria-label="Show previous fullscreen image"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14.5 5.5 8 12l6.5 6.5" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="detail-lightbox__nav detail-lightbox__nav--next"
+                  (click)="showNextLightbox()"
+                  aria-label="Show next fullscreen image"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9.5 5.5 16 12l-6.5 6.5" />
+                  </svg>
+                </button>
+              }
+            </div>
+
+            @if (hasMultipleImages(property)) {
+              <div class="detail-lightbox__footer">
+                <div class="detail-lightbox__thumbs">
+                  @for (imageUrl of galleryImageUrlsFor(property); track imageUrl; let index = $index) {
+                    <button
+                      type="button"
+                      class="detail-lightbox__thumb"
+                      [class.detail-lightbox__thumb--active]="index === lightboxImageIndex"
+                      (click)="selectLightboxImage(index)"
+                      [attr.aria-label]="'Show fullscreen image ' + (index + 1)"
+                    >
+                      <img [src]="imageUrl" [alt]="property.title + ' fullscreen thumbnail ' + (index + 1)" />
+                    </button>
+                  }
+                </div>
+
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+}
