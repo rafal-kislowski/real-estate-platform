@@ -1,0 +1,60 @@
+<section class="settings-card">
+  <div class="settings-card__header">
+    <div>
+      <h1>Settings</h1>
+      <p>Manage your account security and keep access to your workspace protected.</p>
+    </div>
+
+    <a class="ui-btn ui-btn--secondary" routerLink="/properties">Back to listings</a>
+  </div>
+
+  <div class="settings-layout">
+    <section class="settings-panel">
+      @if (errorMessage) {
+        <div class="settings-alert settings-alert--error">{{ errorMessage }}</div>
+      }
+
+      @if (successMessage) {
+        <div class="settings-alert settings-alert--success">{{ successMessage }}</div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="settings-form">
+        <section class="settings-section">
+          <div class="settings-section__header">
+            <h2>Password</h2>
+          </div>
+
+          <label>
+            <span>Current password</span>
+            <input type="password" formControlName="currentPassword" />
+            @if (fieldError('currentPassword')) {
+              <small>{{ fieldError('currentPassword') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>New password</span>
+            <input type="password" formControlName="newPassword" />
+            @if (fieldError('newPassword')) {
+              <small>{{ fieldError('newPassword') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>Repeat new password</span>
+            <input type="password" formControlName="confirmPassword" />
+            @if (confirmPasswordError()) {
+              <small>{{ confirmPasswordError() }}</small>
+            }
+          </label>
+        </section>
+
+        <div class="settings-card__actions">
+          <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSaving">
+            {{ isSaving ? 'Saving...' : 'Update password' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+</section>

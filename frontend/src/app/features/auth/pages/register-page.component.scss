@@ -1,0 +1,129 @@
+.auth-page {
+  display: grid;
+  align-items: center;
+  min-height: calc(100vh - 10rem);
+}
+
+.auth-page__panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(320px, 460px);
+  gap: 2rem;
+  align-items: center;
+}
+
+.auth-page__hero h1 {
+  margin: 1rem 0 0.8rem;
+  font-size: clamp(2.3rem, 5vw, 4rem);
+  line-height: 0.95;
+}
+
+.auth-page__hero p:last-child {
+  max-width: 40rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.7;
+}
+
+.auth-card {
+  display: grid;
+  gap: 1rem;
+}
+
+.auth-card__header h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.auth-card__header p {
+  margin: 0.45rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.auth-card__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.auth-card__field {
+  display: grid;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+
+.auth-card__field input {
+  width: 100%;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  font: inherit;
+}
+
+.auth-card__roles {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.auth-card__roles legend {
+  margin-bottom: 0.35rem;
+  font-weight: 700;
+}
+
+.auth-card__role-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.85rem;
+  align-items: start;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.auth-card__role-option input {
+  margin-top: 0.2rem;
+}
+
+.auth-card__role-option strong,
+.auth-card__role-option span {
+  display: block;
+}
+
+.auth-card__role-option span {
+  margin-top: 0.2rem;
+  color: var(--color-text-muted);
+  line-height: 1.55;
+}
+
+.auth-card__field small,
+.auth-card__error {
+  color: var(--color-danger-text);
+}
+
+.auth-card__error {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: var(--color-danger-bg);
+}
+
+.auth-card__footer {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.auth-card__footer a {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .auth-page__panel,
+  .auth-card__grid {
+    grid-template-columns: 1fr;
+  }
+}

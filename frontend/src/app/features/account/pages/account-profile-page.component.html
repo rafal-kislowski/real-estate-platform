@@ -1,0 +1,214 @@
+<section class="account-card">
+  <div class="account-card__header">
+    <div>
+      <h1>Profile</h1>
+      <p>Keep your personal details up to date for property enquiries and account access.</p>
+    </div>
+
+    <a class="ui-btn ui-btn--secondary" routerLink="/properties">Back to listings</a>
+  </div>
+
+  <div class="account-layout">
+    <aside class="account-panel account-panel--summary">
+      <div class="account-summary">
+        <button type="button" class="account-summary__avatar-button" (click)="openAvatarEditor()" aria-label="Edit profile photo">
+          <span class="account-summary__avatar" aria-hidden="true">
+            @if (hasAvatarImage()) {
+              <img [src]="avatarImageUrl()" alt="Profile photo preview" />
+            } @else {
+              {{ initials() }}
+            }
+          </span>
+
+          <span class="account-summary__avatar-overlay">
+            <span class="account-summary__avatar-overlay-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path>
+                <path d="m15 5 4 4"></path>
+              </svg>
+            </span>
+            <span class="account-summary__avatar-overlay-copy">
+              <strong>{{ hasAvatarImage() ? 'Change photo' : 'Add photo' }}</strong>
+              <span>Open avatar editor</span>
+            </span>
+          </span>
+        </button>
+
+        <strong>{{ profileDisplayName() }}</strong>
+        <span>{{ positionLabel() }}</span>
+      </div>
+
+      <dl class="account-meta">
+        <div class="account-contact-card">
+          <span class="account-contact-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.08 4.18 2 2 0 0 1 4.06 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.63 2.62a2 2 0 0 1-.45 2.11L8 9.91a16 16 0 0 0 6.09 6.09l1.46-1.24a2 2 0 0 1 2.11-.45c.84.3 1.72.51 2.62.63A2 2 0 0 1 22 16.92z"></path>
+            </svg>
+          </span>
+          <span class="account-contact-card__copy">
+            <dt>Call</dt>
+            <dd>{{ authService.currentUser()?.phoneNumber || '-' }}</dd>
+          </span>
+        </div>
+
+        <div class="account-contact-card">
+          <span class="account-contact-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+              <path d="m22 7-8.97 5.7a2 2 0 0 1-2.06 0L2 7"></path>
+            </svg>
+          </span>
+          <span class="account-contact-card__copy">
+            <dt>Email</dt>
+            <dd>{{ authService.currentUser()?.email }}</dd>
+          </span>
+        </div>
+      </dl>
+    </aside>
+
+    <section class="account-panel">
+      @if (errorMessage) {
+        <div class="account-alert account-alert--error">{{ errorMessage }}</div>
+      }
+
+      @if (successMessage) {
+        <div class="account-alert account-alert--success">{{ successMessage }}</div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="account-form">
+        <section class="account-section">
+          <div class="account-section__header">
+            <h2>Personal details</h2>
+          </div>
+
+          <div class="account-form__row">
+            <label>
+              <span>First name</span>
+              <input type="text" formControlName="firstName" />
+              @if (fieldError('firstName')) {
+                <small>{{ fieldError('firstName') }}</small>
+              }
+            </label>
+
+            <label>
+              <span>Last name</span>
+              <input type="text" formControlName="lastName" />
+              @if (fieldError('lastName')) {
+                <small>{{ fieldError('lastName') }}</small>
+              }
+            </label>
+          </div>
+
+          <div class="account-form__row">
+            <label>
+              <span>Email address</span>
+              <input type="email" formControlName="email" />
+            </label>
+
+            <label>
+              <span>Phone number</span>
+              <input type="text" formControlName="phoneNumber" placeholder="+48 500 600 700" />
+              @if (fieldError('phoneNumber')) {
+                <small>{{ fieldError('phoneNumber') }}</small>
+              }
+            </label>
+          </div>
+
+          <div class="account-form__row">
+            <label class="account-form__field account-form__field--span-2">
+              <span>Position</span>
+              <input type="text" formControlName="position" placeholder="Listing Agent" />
+              @if (fieldError('position')) {
+                <small>{{ fieldError('position') }}</small>
+              }
+            </label>
+          </div>
+        </section>
+
+        <div class="account-card__actions">
+          <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSaving">
+            {{ isSaving ? 'Saving...' : 'Save profile' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+</section>
+
+@if (isAvatarEditorOpen) {
+  <div class="gallery-editor-modal" (click)="closeAvatarEditor()">
+    <section class="gallery-editor-modal__dialog" (click)="$event.stopPropagation()">
+      <button type="button" class="gallery-editor-modal__close" (click)="closeAvatarEditor()" aria-label="Close avatar editor">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6 18 18"></path>
+          <path d="M18 6 6 18"></path>
+        </svg>
+      </button>
+
+      <div class="gallery-editor-modal__layout">
+        <div class="gallery-editor-modal__visual">
+          <div class="gallery-editor-modal__stage gallery-editor-modal__stage--avatar">
+            @if (hasEditorAvatarImage()) {
+              <img [src]="editorAvatarUrl()" alt="Selected profile photo preview" />
+            } @else {
+              <div class="gallery-editor-modal__empty gallery-editor-modal__empty--avatar">
+                <span class="gallery-editor-modal__empty-avatar" aria-hidden="true">{{ initials() }}</span>
+                <strong>No profile photo selected</strong>
+                <span>Paste a direct image URL to preview your avatar here.</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="gallery-editor-modal__panel">
+          <div class="gallery-editor-modal__header">
+            <div>
+              <h3>Profile photo</h3>
+              <p>Paste or update the image URL. The change will be saved together with your profile.</p>
+            </div>
+          </div>
+
+          @if (avatarImageMeta(); as imageMeta) {
+            <div class="gallery-editor-modal__meta">
+              <article>
+                <span>Name</span>
+                <strong>{{ imageMeta.name }}</strong>
+              </article>
+              <article>
+                <span>Size</span>
+                <strong>{{ imageMeta.sizeLabel }}</strong>
+              </article>
+            </div>
+          }
+
+          <label class="gallery-editor-modal__field">
+            <span>Image URL</span>
+            <input
+              type="url"
+              [formControl]="avatarEditorControl"
+              placeholder="https://example.com/profile-photo.jpg"
+            />
+            @if (avatarFieldError()) {
+              <small>{{ avatarFieldError() }}</small>
+            }
+          </label>
+
+          <div class="gallery-editor-modal__inline-actions">
+            <button type="button" class="ui-btn ui-btn--danger" (click)="removeAvatar()">
+              Remove photo
+            </button>
+          </div>
+
+          <div class="gallery-editor-modal__actions">
+            <button type="button" class="ui-btn ui-btn--secondary" (click)="closeAvatarEditor()">
+              Cancel
+            </button>
+            <button type="button" class="ui-btn ui-btn--primary" (click)="applyAvatarEditor()">
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+}

@@ -1,0 +1,73 @@
+<section class="auth-page">
+  <div class="auth-page__panel">
+    <div class="auth-page__hero">
+      <p class="ui-eyebrow">Account access</p>
+      <h1>Create a secure profile for the platform.</h1>
+      <p>
+        New accounts are created as standard users. Administrator access and agent permissions are assigned later from the admin side.
+      </p>
+    </div>
+
+    <form class="auth-card ui-card" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="auth-card__header">
+        <h2>Create account</h2>
+        <p>Your account will start with standard user permissions.</p>
+      </div>
+
+      @if (errorMessage) {
+        <p class="auth-card__error">{{ errorMessage }}</p>
+      }
+
+      <div class="auth-card__grid">
+        <label class="auth-card__field">
+          <span>First name</span>
+          <input type="text" formControlName="firstName" placeholder="Anna" />
+          @if (fieldError('firstName')) {
+            <small>{{ fieldError('firstName') }}</small>
+          }
+        </label>
+
+        <label class="auth-card__field">
+          <span>Last name</span>
+          <input type="text" formControlName="lastName" placeholder="Kowalska" />
+          @if (fieldError('lastName')) {
+            <small>{{ fieldError('lastName') }}</small>
+          }
+        </label>
+      </div>
+
+      <label class="auth-card__field">
+        <span>Email address</span>
+        <input type="email" formControlName="email" placeholder="name@example.com" />
+        @if (fieldError('email')) {
+          <small>{{ fieldError('email') }}</small>
+        }
+      </label>
+
+      <label class="auth-card__field">
+        <span>Password</span>
+        <input type="password" formControlName="password" placeholder="Strong password" />
+        @if (fieldError('password')) {
+          <small>{{ fieldError('password') }}</small>
+        }
+      </label>
+
+      <label class="auth-card__field">
+        <span>Repeat password</span>
+        <input type="password" formControlName="confirmPassword" placeholder="Repeat your password" />
+        @if (confirmPasswordError()) {
+          <small>{{ confirmPasswordError() }}</small>
+        }
+      </label>
+
+      <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSubmitting">
+        {{ isSubmitting ? 'Creating account...' : 'Create account' }}
+      </button>
+
+      <p class="auth-card__footer">
+        Already registered?
+        <a routerLink="/login">Sign in</a>
+      </p>
+    </form>
+  </div>
+</section>

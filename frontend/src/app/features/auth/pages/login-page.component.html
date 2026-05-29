@@ -1,0 +1,47 @@
+<section class="auth-page">
+  <div class="auth-page__panel">
+    <div class="auth-page__hero">
+      <p class="ui-eyebrow">Secure access</p>
+      <h1>Sign in to manage your real estate workspace.</h1>
+      <p>
+        Agents can create and maintain their own listings, while administrators oversee the platform.
+      </p>
+    </div>
+
+    <form class="auth-card ui-card" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="auth-card__header">
+        <h2>Welcome back</h2>
+        <p>Use your email and password to continue.</p>
+      </div>
+
+      @if (errorMessage) {
+        <p class="auth-card__error">{{ errorMessage }}</p>
+      }
+
+      <label class="auth-card__field">
+        <span>Email address</span>
+        <input type="email" formControlName="email" placeholder="name@example.com" />
+        @if (fieldError('email')) {
+          <small>{{ fieldError('email') }}</small>
+        }
+      </label>
+
+      <label class="auth-card__field">
+        <span>Password</span>
+        <input type="password" formControlName="password" placeholder="Your password" />
+        @if (fieldError('password')) {
+          <small>{{ fieldError('password') }}</small>
+        }
+      </label>
+
+      <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSubmitting">
+        {{ isSubmitting ? 'Signing in...' : 'Sign in' }}
+      </button>
+
+      <p class="auth-card__footer">
+        Need an account?
+        <a routerLink="/register">Create one now</a>
+      </p>
+    </form>
+  </div>
+</section>

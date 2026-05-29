@@ -1,31 +1,126 @@
 <div class="app-shell">
-  <header class="topbar" [class.topbar--menu-open]="isMobileMenuOpen">
-    <div class="topbar__brand-row">
-      <a class="brand" routerLink="/properties">{{ title }}</a>
+  <header
+    class="topbar"
+    [class.topbar--menu-open]="isMobileMenuOpen"
+    [class.topbar--hidden]="isTopbarHidden"
+    [class.topbar--scrolled]="isTopbarScrolled"
+  >
+    <div class="topbar__inner">
+      <div class="topbar__brand-row">
+        <a class="brand" routerLink="/properties">{{ title }}</a>
 
-      <button
-        type="button"
-        class="topbar__menu-toggle"
-        [class.topbar__menu-toggle--open]="isMobileMenuOpen"
-        [attr.aria-expanded]="isMobileMenuOpen"
-        aria-controls="primary-navigation"
-        aria-label="Toggle navigation menu"
-        (click)="toggleMobileMenu()"
-      >
-        <span></span>
-        <span></span>
-        <span></span>
-      </button>
+        <button
+          type="button"
+          class="topbar__menu-toggle"
+          [class.topbar__menu-toggle--open]="isMobileMenuOpen"
+          [attr.aria-expanded]="isMobileMenuOpen"
+          aria-controls="primary-navigation"
+          aria-label="Toggle navigation menu"
+          (click)="toggleMobileMenu()"
+        >
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+
+      <nav id="primary-navigation" class="nav" [class.nav--open]="isMobileMenuOpen">
+        <div class="nav__section nav__section--primary">
+          <span class="nav__section-label">Navigation</span>
+          <a
+            routerLink="/properties"
+            routerLinkActive="nav__link--active"
+            class="nav__link nav__link--menu"
+            [routerLinkActiveOptions]="{ exact: true }"
+            (click)="closeMenus()"
+          >
+            Listings
+          </a>
+        </div>
+        <div class="nav__auth">
+          @if (authService.currentUser(); as currentUser) {
+            <div class="profile-menu profile-menu--desktop" (click)="$event.stopPropagation()">
+              <button
+                type="button"
+                class="profile-menu__trigger"
+                [class.profile-menu__trigger--open]="isProfileMenuOpen"
+                [attr.aria-expanded]="isProfileMenuOpen"
+                aria-label="Open account menu"
+                (click)="toggleProfileMenu($event)"
+              >
+                <span class="profile-menu__avatar" aria-hidden="true">
+                  @if (currentUser.avatarUrl) {
+                    <img [src]="currentUser.avatarUrl" alt="Profile photo" />
+                  } @else {
+                    {{ avatarInitials() }}
+                  }
+                </span>
+              </button>
+
+              @if (isProfileMenuOpen) {
+                <div class="profile-menu__dropdown">
+                  <div class="profile-menu__summary">
+                    <strong>{{ currentUser.displayName }}</strong>
+                    <div class="profile-menu__meta">
+                      <span class="profile-menu__role-badge">{{ roleLabel(currentUser.role) }}</span>
+                    </div>
+                  </div>
+
+                  <div class="profile-menu__section">
+                    <a class="profile-menu__item" routerLink="/account/profile" (click)="closeMenus()">Profile</a>
+                    @if (authService.canManageListings()) {
+                      <a class="profile-menu__item" routerLink="/properties/new" (click)="closeMenus()">Create property</a>
+                      <a class="profile-menu__item" routerLink="/properties/manage" (click)="closeMenus()">My properties</a>
+                    }
+                    <a class="profile-menu__item" routerLink="/account/settings" (click)="closeMenus()">Settings</a>
+                  </div>
+
+                  <div class="profile-menu__section profile-menu__section--footer">
+                    <button type="button" class="profile-menu__item profile-menu__item--button profile-menu__item--danger" (click)="logout()">
+                      Sign out
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div class="profile-panel-mobile">
+              <span class="nav__section-label nav__section-label--mobile">Account</span>
+
+              <div class="profile-panel-mobile__summary">
+                <span class="profile-panel-mobile__avatar" aria-hidden="true">
+                  @if (currentUser.avatarUrl) {
+                    <img [src]="currentUser.avatarUrl" alt="Profile photo" />
+                  } @else {
+                    {{ avatarInitials() }}
+                  }
+                </span>
+
+                <div class="profile-panel-mobile__copy">
+                  <strong>{{ currentUser.displayName }}</strong>
+                  <span class="profile-panel-mobile__role-badge">{{ roleLabel(currentUser.role) }}</span>
+                </div>
+              </div>
+
+              <div class="profile-panel-mobile__actions">
+                <a class="profile-panel-mobile__item" routerLink="/account/profile" (click)="closeMenus()">Profile</a>
+                @if (authService.canManageListings()) {
+                  <a class="profile-panel-mobile__item" routerLink="/properties/new" (click)="closeMenus()">Create property</a>
+                  <a class="profile-panel-mobile__item" routerLink="/properties/manage" (click)="closeMenus()">My properties</a>
+                }
+                <a class="profile-panel-mobile__item" routerLink="/account/settings" (click)="closeMenus()">Settings</a>
+                <button type="button" class="profile-panel-mobile__item profile-panel-mobile__item--danger" (click)="logout()">
+                  Sign out
+                </button>
+              </div>
+            </div>
+          } @else {
+            <a routerLink="/login" routerLinkActive="nav__link--active" class="nav__link">Sign in</a>
+            <a routerLink="/register" routerLinkActive="nav__link--active" class="nav__link nav__link--emphasis">Register</a>
+          }
+        </div>
+      </nav>
     </div>
-
-    <nav id="primary-navigation" class="nav" [class.nav--open]="isMobileMenuOpen">
-      <a routerLink="/properties" routerLinkActive="nav__link--active" class="nav__link" [routerLinkActiveOptions]="{ exact: true }">
-        Listings
-      </a>
-      <a routerLink="/properties/new" routerLinkActive="nav__link--active" class="nav__link">
-        Add listing
-      </a>
-    </nav>
   </header>
 
   <main class="page-content">
