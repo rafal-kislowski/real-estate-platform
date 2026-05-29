@@ -43,7 +43,7 @@ export function getListingIntentLabel(status: PropertyStatus): string {
 }
 
 export function formatArea(area: number): string {
-  return `${area.toFixed(2)} sq m`;
+  return `${area.toFixed(2)} m²`;
 }
 
 export function formatLocation(

@@ -9,7 +9,7 @@
         <h1>{{ isEditMode ? 'Update property listing' : 'Add property listing' }}</h1>
       </div>
 
-      <a class="ui-btn ui-btn--secondary" routerLink="/properties">Back to list</a>
+      <button type="button" class="ui-btn ui-btn--secondary" (click)="goBack()">Back</button>
     </div>
 
     @if (errorMessage) {
@@ -32,7 +32,7 @@
           </label>
 
           <label>
-            <span>Price (PLN)</span>
+            <span>Price (zł)</span>
             <input type="number" formControlName="price" min="1" />
             @if (fieldError('price')) {
               <small>{{ fieldError('price') }}</small>
@@ -43,11 +43,7 @@
         <div class="property-form__row property-form__row--quad">
           <label>
             <span>Property type</span>
-            <select formControlName="propertyType">
-              @for (propertyType of propertyTypes; track propertyType) {
-                <option [value]="propertyType">{{ propertyTypeLabels[propertyType] }}</option>
-              }
-            </select>
+            <app-ui-select formControlName="propertyType" [options]="propertyTypeOptions" ariaLabel="Property type" />
             @if (fieldError('propertyType')) {
               <small>{{ fieldError('propertyType') }}</small>
             }
@@ -55,11 +51,7 @@
 
           <label>
             <span>Transaction</span>
-            <select formControlName="transactionType">
-              @for (transactionType of transactionTypes; track transactionType) {
-                <option [value]="transactionType">{{ transactionTypeLabels[transactionType] }}</option>
-              }
-            </select>
+            <app-ui-select formControlName="transactionType" [options]="transactionTypeOptions" ariaLabel="Transaction type" />
             @if (fieldError('transactionType')) {
               <small>{{ fieldError('transactionType') }}</small>
             }
@@ -67,11 +59,7 @@
 
           <label>
             <span>Market</span>
-            <select formControlName="marketType">
-              @for (marketType of marketTypes; track marketType) {
-                <option [value]="marketType">{{ marketTypeLabels[marketType] }}</option>
-              }
-            </select>
+            <app-ui-select formControlName="marketType" [options]="marketTypeOptions" ariaLabel="Market type" />
             @if (fieldError('marketType')) {
               <small>{{ fieldError('marketType') }}</small>
             }
@@ -79,16 +67,21 @@
 
           <label>
             <span>Status</span>
-            <select formControlName="status">
-              @for (status of statuses; track status) {
-                <option [value]="status">{{ statusLabels[status] }}</option>
-              }
-            </select>
+            <app-ui-select formControlName="status" [options]="statusOptions" ariaLabel="Property status" />
             @if (fieldError('status')) {
               <small>{{ fieldError('status') }}</small>
             }
           </label>
         </div>
+
+        <label class="property-form__toggle-card">
+          <input type="checkbox" formControlName="featured" />
+          <span class="property-form__toggle-indicator" aria-hidden="true"></span>
+          <span class="property-form__toggle-copy">
+            <strong>Featured listing</strong>
+            <small>Mark this property as highlighted so it stands out with a premium badge and appears in featured sections.</small>
+          </span>
+        </label>
       </section>
 
       <section class="form-section">
@@ -139,19 +132,41 @@
         </div>
 
         @if (isPlotSelected()) {
-          <div class="property-form__row">
-            <label class="property-form__field--span-2">
-              <span>Area (sq m)</span>
+          <div class="property-form__row property-form__row--quad">
+            <label>
+              <span>Area (m²)</span>
               <input type="number" formControlName="area" min="0.01" step="0.01" />
               @if (fieldError('area')) {
                 <small>{{ fieldError('area') }}</small>
+              }
+            </label>
+            <label>
+              <span>Plot purpose</span>
+              <app-ui-select formControlName="plotPurpose" [options]="plotPurposeOptions" ariaLabel="Plot purpose" />
+              @if (fieldError('plotPurpose')) {
+                <small>{{ fieldError('plotPurpose') }}</small>
+              }
+            </label>
+
+            <label>
+              <span>Width (m)</span>
+              <input type="number" formControlName="plotWidth" min="0.01" step="0.01" />
+              @if (fieldError('plotWidth')) {
+                <small>{{ fieldError('plotWidth') }}</small>
+              }
+            </label>
+            <label>
+              <span>Length (m)</span>
+              <input type="number" formControlName="plotLength" min="0.01" step="0.01" />
+              @if (fieldError('plotLength')) {
+                <small>{{ fieldError('plotLength') }}</small>
               }
             </label>
           </div>
         } @else {
           <div class="property-form__row property-form__row--triple">
             <label>
-              <span>Area (sq m)</span>
+              <span>Area (m²)</span>
               <input type="number" formControlName="area" min="0.01" step="0.01" />
               @if (fieldError('area')) {
                 <small>{{ fieldError('area') }}</small>
@@ -173,6 +188,48 @@
                 <small>{{ fieldError('bathrooms') }}</small>
               }
             </label>
+          </div>
+
+          <div class="property-form__row property-form__row--triple">
+            @if (hasBuildYearField()) {
+              <label>
+                <span>Build year</span>
+                <input type="number" formControlName="buildYear" min="1800" [max]="currentYear + 1" />
+                @if (fieldError('buildYear')) {
+                  <small>{{ fieldError('buildYear') }}</small>
+                }
+              </label>
+            }
+
+            @if (hasFloorFields()) {
+              <label>
+                <span>Floor type</span>
+                <app-ui-select formControlName="floorCategory" [options]="floorCategoryOptions" ariaLabel="Floor type" />
+                @if (fieldError('floorCategory')) {
+                  <small>{{ fieldError('floorCategory') }}</small>
+                }
+              </label>
+
+              @if (usesNumberedFloor()) {
+                <label>
+                  <span>Floor number</span>
+                  <input type="number" formControlName="floorNumber" min="1" />
+                  @if (fieldError('floorNumber')) {
+                    <small>{{ fieldError('floorNumber') }}</small>
+                  }
+                </label>
+              } @else {
+                <div></div>
+              }
+
+              <label>
+                <span>Total floors</span>
+                <input type="number" formControlName="totalFloors" min="1" />
+                @if (fieldError('totalFloors')) {
+                  <small>{{ fieldError('totalFloors') }}</small>
+                }
+              </label>
+            }
           </div>
         }
       </section>
@@ -356,6 +413,9 @@
 
             <div class="gallery-editor-modal__actions">
               <button type="button" class="ui-btn ui-btn--secondary" (click)="closeImageEditor()">
+                Cancel
+              </button>
+              <button type="button" class="ui-btn ui-btn--primary" (click)="closeImageEditor()">
                 Done
               </button>
             </div>

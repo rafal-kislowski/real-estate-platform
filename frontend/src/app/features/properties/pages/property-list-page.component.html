@@ -1,13 +1,309 @@
-<section class="page-header">
-  <div>
-    <h1>Property listings</h1>
-    <p class="page-header__lead">
-      Browse, create, update, and remove property listings in one place.
-    </p>
+<ng-template #filterFieldsTemplate>
+  <div [formGroup]="filterForm">
+    <div class="filters-grid filters-grid--top">
+      <label class="filter-field">
+        <span>Property type</span>
+        <app-ui-select formControlName="propertyType" [options]="propertyTypeOptions" ariaLabel="Property type" />
+      </label>
+
+      <label class="filter-field">
+        <span>Transaction</span>
+        <app-ui-select formControlName="transactionType" [options]="transactionTypeOptions" ariaLabel="Transaction type" />
+      </label>
+
+      <label class="filter-field filter-field--location">
+        <span>Location or keyword</span>
+        <input
+          type="text"
+          formControlName="location"
+          placeholder="Search by city, street, region, title..."
+        />
+      </label>
+    </div>
+
+    <div class="filters-grid filters-grid--metrics">
+      <div class="filter-field filter-field--range">
+        <span>Price</span>
+        <div class="filter-range">
+          <input type="number" formControlName="priceMin" min="0" placeholder="From" />
+          <input type="number" formControlName="priceMax" min="0" placeholder="To" />
+        </div>
+      </div>
+
+      <div class="filter-field filter-field--range">
+        <span>Area</span>
+        <div class="filter-range">
+          <input type="number" formControlName="areaMin" min="0" placeholder="From" />
+          <input type="number" formControlName="areaMax" min="0" placeholder="To" />
+        </div>
+      </div>
+
+      <div class="filter-field filter-field--rooms">
+        <span>Rooms</span>
+        <div class="filter-room-chips">
+          @for (roomOption of roomFilterOptions; track roomOption.value) {
+            <button
+              type="button"
+              class="filter-room-chip"
+              [class.filter-room-chip--active]="isRoomsSelected(roomOption.value)"
+              (click)="selectRooms(roomOption.value)"
+            >
+              {{ roomOption.label }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (isManageView) {
+      <div class="manage-status-filter">
+        <span class="manage-status-filter__label">Status</span>
+
+        <div class="manage-status-tabs" aria-label="Filter listings by status">
+          <button
+            type="button"
+            class="manage-status-tabs__chip"
+            [class.manage-status-tabs__chip--active]="!hasManageStatusFilter"
+            (click)="clearManageStatusFilters()"
+          >
+            <span>All</span>
+          </button>
+
+          @for (status of statuses; track status) {
+            <button
+              type="button"
+              class="manage-status-tabs__chip"
+              [class.manage-status-tabs__chip--active]="isManageStatusSelected(status)"
+              (click)="toggleManageStatusFilter(status)"
+            >
+              <span>{{ statusLabel(status) }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (!isDesktopFilterLayout || isAdvancedFiltersOpen) {
+      <div class="filters-grid filters-grid--advanced">
+        <label class="filter-field">
+          <span>Market</span>
+          <app-ui-select formControlName="marketType" [options]="marketTypeOptions" ariaLabel="Market type" />
+        </label>
+
+        @if (shouldShowFloorCategoryFilter()) {
+          <label class="filter-field">
+            <span>Floor type</span>
+            <app-ui-select formControlName="floorCategory" [options]="floorCategoryOptions" ariaLabel="Floor type" />
+          </label>
+        }
+
+        @if (shouldShowPlotPurposeFilter()) {
+          <label class="filter-field">
+            <span>Plot purpose</span>
+            <app-ui-select formControlName="plotPurpose" [options]="plotPurposeOptions" ariaLabel="Plot purpose" />
+          </label>
+        }
+
+        <div class="filter-field filter-field--range">
+          <span>Build year</span>
+          <div class="filter-range">
+            <input type="number" formControlName="buildYearMin" min="1800" placeholder="From" />
+            <input type="number" formControlName="buildYearMax" min="1800" placeholder="To" />
+          </div>
+        </div>
+
+        <div class="filter-checkbox-group">
+          <span class="filter-checkbox-group__label">Featured</span>
+
+          <label class="filter-checkbox-field">
+            <input type="checkbox" formControlName="featured" />
+            <span class="filter-checkbox-field__indicator" aria-hidden="true"></span>
+            <span class="filter-checkbox-field__copy">Featured only</span>
+          </label>
+        </div>
+      </div>
+    }
+  </div>
+</ng-template>
+
+<nav class="page-breadcrumb" aria-label="Breadcrumb">
+  <ol class="page-breadcrumb__list">
+    @for (item of breadcrumbItems; track item.label + '-' + $index) {
+      <li class="page-breadcrumb__item">
+        @if (item.link && !item.isCurrent) {
+          <a class="page-breadcrumb__link" [routerLink]="item.link" [queryParams]="item.queryParams ?? null">
+            {{ item.label }}
+          </a>
+        } @else {
+          <span class="page-breadcrumb__current" [attr.aria-current]="item.isCurrent ? 'page' : null">{{ item.label }}</span>
+        }
+
+        @if (!$last) {
+          <span class="page-breadcrumb__separator" aria-hidden="true">/</span>
+        }
+      </li>
+    }
+  </ol>
+</nav>
+
+@if (isDesktopFilterLayout) {
+  <section class="filters-shell">
+    <form class="filters-panel" [formGroup]="filterForm" (ngSubmit)="submitFilters()">
+      <ng-container [ngTemplateOutlet]="filterFieldsTemplate"></ng-container>
+
+      <div class="filters-panel__actions">
+        <button type="button" class="ui-btn filters-panel__clear" (click)="clearFilters()">Clear criteria</button>
+        <button type="button" class="filters-panel__toggle" (click)="toggleAdvancedFilters()">
+          <span>{{ filterToggleLabel }}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" [class.filters-panel__toggle-icon--open]="isAdvancedFiltersOpen">
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </button>
+        <button type="submit" class="ui-btn ui-btn--primary filters-panel__submit">Search listings</button>
+      </div>
+    </form>
+  </section>
+}
+
+<div #resultsAnchor class="results-anchor" aria-hidden="true"></div>
+
+<section class="results-topbar">
+  <div class="results-topbar__copy">
+    <h2>{{ isManageView ? 'Portfolio command center' : resultsHeading }}</h2>
+    <p class="results-topbar__summary">{{ isManageView ? manageTableSummary : resultsSummary }}</p>
   </div>
 
-  <a class="ui-btn ui-btn--primary" routerLink="/properties/new">Add listing</a>
+  @if (isDesktopFilterLayout) {
+    <div class="results-topbar__actions">
+      <div class="sort-control">
+        <span class="sort-control__label">Sort</span>
+        <app-ui-select
+          class="sort-control__select"
+          [options]="sortSelectOptions"
+          [value]="sortOption"
+          [fullWidth]="false"
+          ariaLabel="Sort properties"
+          panelMaxHeight="20rem"
+          (valueChange)="selectSortOption($any($event))"
+        />
+      </div>
+
+      @if (!isManageView && canShowViewToggle) {
+        <div class="view-toggle" role="group" aria-label="Change property listing view">
+          <button
+            type="button"
+            class="view-toggle__button"
+            [class.view-toggle__button--active]="effectiveViewMode === 'cards'"
+            [attr.aria-pressed]="effectiveViewMode === 'cards'"
+            (click)="setViewMode('cards')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+            <span>Cards</span>
+          </button>
+
+          <button
+            type="button"
+            class="view-toggle__button"
+            [class.view-toggle__button--active]="effectiveViewMode === 'list'"
+            [attr.aria-pressed]="effectiveViewMode === 'list'"
+            (click)="setViewMode('list')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 6h13"></path>
+              <path d="M8 12h13"></path>
+              <path d="M8 18h13"></path>
+              <path d="M3 6h.01"></path>
+              <path d="M3 12h.01"></path>
+              <path d="M3 18h.01"></path>
+            </svg>
+            <span>List</span>
+          </button>
+        </div>
+      }
+    </div>
+  }
 </section>
+
+@if (!isDesktopFilterLayout) {
+  <section class="filters-mobile-toolbar">
+    <button type="button" class="filters-mobile-toolbar__button" (click)="openMobileFilters()">
+      <app-lucide-icon name="settings" />
+      <span>{{ mobileFilterButtonLabel }}</span>
+    </button>
+
+    <div class="sort-control sort-control--mobile">
+      <app-ui-select
+        class="sort-control__select sort-control__select--mobile"
+        [options]="sortSelectOptions"
+        [value]="sortOption"
+        ariaLabel="Sort properties"
+        panelMaxHeight="20rem"
+        (valueChange)="selectSortOption($any($event))"
+      />
+    </div>
+  </section>
+
+  @if (isMobileFiltersOpen) {
+    <div class="filters-mobile-sheet">
+      <button
+        type="button"
+        class="filters-mobile-sheet__backdrop"
+        (click)="closeMobileFilters()"
+        aria-label="Close filters"
+      ></button>
+
+      <form class="filters-panel filters-panel--mobile" [formGroup]="filterForm" (ngSubmit)="submitFilters(true)">
+        <div class="filters-panel__mobile-header">
+          <div class="filters-panel__mobile-title-row">
+            <button type="button" class="filters-panel__close" (click)="closeMobileFilters()" aria-label="Close filters">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 18 9 12l6-6" />
+              </svg>
+            </button>
+            <h2>Filters</h2>
+          </div>
+          <button type="button" class="ui-btn filters-panel__clear" (click)="clearFilters()">Clear criteria</button>
+        </div>
+
+        <div class="filters-panel__mobile-body">
+          <ng-container [ngTemplateOutlet]="filterFieldsTemplate"></ng-container>
+        </div>
+
+        <div class="filters-panel__mobile-footer">
+          <button type="submit" class="ui-btn ui-btn--primary filters-panel__submit filters-panel__submit--mobile">
+            Search listings
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+}
+
+@if (hasVisibleFilterChips) {
+  <section class="results-toolbar">
+    <div class="results-toolbar__chips">
+      @for (chip of activeFilterChips; track chip.id) {
+        <button
+          type="button"
+          class="results-filter-chip"
+          (click)="removeFilter(chip.id)"
+          [attr.aria-label]="'Remove filter ' + chip.label"
+        >
+          <span>{{ chip.label }}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      }
+    </div>
+  </section>
+}
 
 @if (isLoading) {
   <section class="state-card">
@@ -20,96 +316,534 @@
   </section>
 } @else if (!properties.length) {
   <section class="state-card">
-    <h2>No listings yet</h2>
-    <p>Add the first listing to start building the property catalog.</p>
+    <h2>{{ isManageView ? 'No managed listings yet' : 'No listings yet' }}</h2>
+    <p>
+      {{
+        isManageView
+          ? 'No listings match the current criteria for your managed portfolio.'
+          : 'No listings match the current filters. Try broadening the criteria.'
+      }}
+    </p>
+    @if (hasActiveFilters) {
+      <button type="button" class="ui-btn ui-btn--secondary" (click)="clearFilters()">Clear filters</button>
+    }
   </section>
 } @else {
-  <section class="property-grid">
-    @for (property of properties; track property.id) {
-      <article class="property-card" [class.property-card--sale]="isSale(property)">
-        <div class="property-card__media">
-          @if (hasImage(property)) {
-            <a class="property-card__media-link" [routerLink]="propertyPath(property)" [attr.aria-label]="'Open ' + property.title">
-              <img [src]="imageUrlFor(property)" [alt]="property.title" />
-            </a>
-            <div class="property-card__media-overlay"></div>
-          } @else {
-            <div class="property-card__media-empty">
-              <span class="property-card__media-empty-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
-                  <circle cx="9" cy="9" r="2"></circle>
-                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
-                </svg>
-              </span>
-              <strong>No images available</strong>
-              <span>This listing does not include a photo gallery yet.</span>
+  @if (isManageView) {
+    <section class="manage-table-shell">
+      <div class="manage-table-toolbar">
+        <label class="manage-table-toolbar__selection">
+          <input
+            type="checkbox"
+            [checked]="areAllVisiblePropertiesSelected"
+            [indeterminate]="isVisibleSelectionPartial"
+            (change)="toggleSelectAllVisibleProperties($any($event.target).checked)"
+          />
+          <span>Select page</span>
+          <small>{{ manageToolbarSummary }}</small>
+        </label>
+
+        @if (hasBulkSelection) {
+          <div class="manage-table-toolbar__actions">
+            <app-ui-select
+              [options]="manageBulkActionOptions"
+              [value]="bulkActionValue"
+              appearance="compact"
+              ariaLabel="Bulk actions"
+              (valueChange)="onBulkActionValueChange($event)"
+            />
+            <button
+              type="button"
+              class="ui-btn ui-btn--primary manage-table-toolbar__apply"
+              [disabled]="!bulkActionValue || isBulkActionPending"
+              (click)="executeBulkAction()"
+            >
+              {{ isBulkActionPending ? 'Applying...' : 'Apply' }}
+            </button>
+          </div>
+        }
+      </div>
+
+      <div class="manage-table-scroll">
+        <table class="manage-table">
+          <thead>
+            <tr>
+              <th class="manage-table__listing-col">
+                <button
+                  type="button"
+                  class="manage-table__sort-button"
+                  [class.manage-table__sort-button--active]="isManageHeaderSorted('name')"
+                  (click)="toggleManageSort('name')"
+                >
+                  <span>Property</span>
+                  @if (!isManageHeaderSorted('name')) {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 2v20"></path>
+                      <path d="m8 18 4 4 4-4"></path>
+                      <path d="m8 6 4-4 4 4"></path>
+                    </svg>
+                  } @else if (manageHeaderSortDirection('name') === 'asc') {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 6L12 2L16 6"></path>
+                      <path d="M12 2V22"></path>
+                    </svg>
+                  } @else {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 18L12 22L16 18"></path>
+                      <path d="M12 2V22"></path>
+                    </svg>
+                  }
+                </button>
+              </th>
+              <th class="manage-table__facts-col">
+                <button
+                  type="button"
+                  class="manage-table__sort-button"
+                  [class.manage-table__sort-button--active]="isManageHeaderSorted('price')"
+                  (click)="toggleManageSort('price')"
+                >
+                  <span>Price & facts</span>
+                  @if (!isManageHeaderSorted('price')) {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 2v20"></path>
+                      <path d="m8 18 4 4 4-4"></path>
+                      <path d="m8 6 4-4 4 4"></path>
+                    </svg>
+                  } @else if (manageHeaderSortDirection('price') === 'asc') {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 6L12 2L16 6"></path>
+                      <path d="M12 2V22"></path>
+                    </svg>
+                  } @else {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 18L12 22L16 18"></path>
+                      <path d="M12 2V22"></path>
+                    </svg>
+                  }
+                </button>
+              </th>
+              <th class="manage-table__activity-col">
+                <button
+                  type="button"
+                  class="manage-table__sort-button"
+                  [class.manage-table__sort-button--active]="isManageHeaderSorted('updated')"
+                  (click)="toggleManageSort('updated')"
+                >
+                  <span>Activity</span>
+                  @if (!isManageHeaderSorted('updated')) {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 2v20"></path>
+                      <path d="m8 18 4 4 4-4"></path>
+                      <path d="m8 6 4-4 4 4"></path>
+                    </svg>
+                  } @else if (manageHeaderSortDirection('updated') === 'asc') {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 6L12 2L16 6"></path>
+                      <path d="M12 2V22"></path>
+                    </svg>
+                  } @else {
+                    <svg class="manage-table__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 18L12 22L16 18"></path>
+                      <path d="M12 2V22"></path>
+                    </svg>
+                  }
+                </button>
+              </th>
+              <th class="manage-table__actions-col">
+                <span class="manage-table__header-label">Actions</span>
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (property of properties; track property.id) {
+              <tr
+                [class.manage-table__row--pending]="isPropertyStatusPending(property.id) || isPropertyDeletePending(property.id)"
+                [class.manage-table__row--actions-open]="isManageActionsOpen(property.id)"
+              >
+                <td class="manage-table__listing-col">
+                  <div class="manage-listing-cell">
+                    <div class="manage-listing-cell__media-shell">
+                      <label class="manage-listing-cell__checkbox">
+                        <input
+                          type="checkbox"
+                          [id]="'manage-property-select-' + property.id"
+                          [checked]="isPropertySelected(property.id)"
+                          [disabled]="isPropertyDeletePending(property.id)"
+                          (change)="togglePropertySelection(property.id, $any($event.target).checked)"
+                          [attr.aria-label]="'Select property ' + property.title"
+                        />
+                      </label>
+
+                      <label
+                        class="manage-listing-cell__media manage-listing-cell__media--selectable"
+                        [attr.for]="'manage-property-select-' + property.id"
+                        [attr.aria-label]="'Select property ' + property.title"
+                      >
+                        @if (hasImage(property)) {
+                          <img [src]="imageUrlFor(property)" [alt]="property.title" />
+                        } @else {
+                          <span>No image</span>
+                        }
+                      </label>
+                    </div>
+
+                    <div class="manage-listing-cell__copy">
+                      <div class="manage-listing-cell__eyebrow">
+                        <span class="manage-table__id-value">#{{ property.id }}</span>
+                        <div class="manage-status-stack">
+                          <span
+                            class="manage-status-badge"
+                            [class.manage-status-badge--active]="property.status === 'ACTIVE'"
+                            [class.manage-status-badge--inactive]="property.status === 'INACTIVE'"
+                            [class.manage-status-badge--reserved]="property.status === 'RESERVED'"
+                            [class.manage-status-badge--sold]="property.status === 'SOLD'"
+                            [class.manage-status-badge--rented]="property.status === 'RENTED'"
+                          >
+                            {{ statusLabelFor(property) }}
+                          </span>
+                          @if (isFeatured(property)) {
+                            <span class="manage-status-badge manage-status-badge--featured">
+                              {{ featuredBadgeLabel(property) }}
+                            </span>
+                          }
+                        </div>
+                      </div>
+                      <a class="manage-listing-cell__title" [routerLink]="propertyPath(property)">{{ property.title }}</a>
+                      <div class="manage-listing-cell__location">{{ locationSummaryFor(property) || property.city }}</div>
+                      <div class="manage-listing-cell__meta">
+                        <span>{{ propertyTypeLabelFor(property) }}</span>
+                        <span>{{ transactionTypeLabelFor(property) }}</span>
+                        @if (property.rooms !== null) {
+                          <span>{{ property.rooms }} rooms</span>
+                        }
+                        <span>{{ property.area }} m²</span>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+                <td class="manage-table__facts-col">
+                  <div class="manage-table__stack manage-table__stack--facts">
+                    <strong>
+                      {{ formattedPriceParts(property.price).amount }} {{ formattedPriceParts(property.price).currency }}
+                    </strong>
+                    @if (isSale(property)) {
+                      <span>
+                        {{ formattedPricePerSquareMeter(property).amount }} {{ formattedPricePerSquareMeter(property).currency }}
+                      </span>
+                    } @else {
+                      <span>{{ transactionTypeLabelFor(property) }}</span>
+                    }
+                    <div class="manage-table__fact-list">
+                      <span>{{ property.area }} m²</span>
+                      @if (property.rooms !== null) {
+                        <span>{{ property.rooms }} rooms</span>
+                      }
+                    </div>
+                  </div>
+                </td>
+
+                <td class="manage-table__activity-col">
+                  <div class="manage-table__stack">
+                    <strong>{{ updatedAtLabelFor(property) }}</strong>
+                    <span>Updated</span>
+                    <div class="manage-table__activity-list">
+                      <span>Added {{ createdAtLabelFor(property) }}</span>
+                    </div>
+                  </div>
+                </td>
+
+                <td class="manage-table__actions-col">
+                  <div
+                    class="manage-actions-menu"
+                    [class.manage-actions-menu--open]="isManageActionsOpen(property.id)"
+                    [class.manage-actions-menu--opens-upward]="isManageActionsOpen(property.id) && activeManageActionsOpenUpward"
+                  >
+                    <button
+                      type="button"
+                      class="manage-actions-menu__trigger"
+                      [disabled]="isPropertyDeletePending(property.id) || isPropertyFeaturePending(property.id)"
+                      [attr.aria-expanded]="isManageActionsOpen(property.id)"
+                      [attr.aria-label]="manageActionsLabelFor(property)"
+                      (click)="toggleManageActions(property.id, $event)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="5" r="2"></circle>
+                        <circle cx="12" cy="12" r="2"></circle>
+                        <circle cx="12" cy="19" r="2"></circle>
+                      </svg>
+                    </button>
+
+                    @if (isManageActionsOpen(property.id) && !isPropertyDeletePending(property.id) && !isPropertyFeaturePending(property.id)) {
+                      <div class="manage-actions-menu__panel">
+                        <button type="button" class="manage-actions-menu__item" (click)="handleManageRowAction('view', property)">View</button>
+                        <button type="button" class="manage-actions-menu__item" (click)="handleManageRowAction('edit', property)">Edit</button>
+                        <button
+                          type="button"
+                          class="manage-actions-menu__item"
+                          (click)="handleManageRowAction(isFeatured(property) ? 'unfeature' : 'feature', property)"
+                        >
+                          {{ isFeatured(property) ? 'Remove featured mark' : 'Mark as featured' }}
+                        </button>
+                        <button
+                          type="button"
+                          class="manage-actions-menu__item manage-actions-menu__item--danger"
+                          (click)="handleManageRowAction('delete', property)"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  } @else {
+    <section
+      class="property-grid"
+      [class.property-grid--cards]="effectiveViewMode === 'cards'"
+      [class.property-grid--list]="effectiveViewMode === 'list'"
+    >
+      @for (property of properties; track property.id) {
+        <article class="property-card" [class.property-card--sale]="isSale(property)" [style.--index]="$index">
+          @if (isFeatured(property)) {
+            <div class="property-card__featured-ribbon" aria-label="Featured property">
+              <span [attr.data-label]="featuredBadgeLabel(property)"></span>
             </div>
           }
-          <span class="property-card__city-label">
-            <app-lucide-icon name="map-pin" />
-            <span>{{ property.city }}</span>
-          </span>
-        </div>
 
-        <div class="property-card__body">
-          <h2>
-            <a class="property-card__title-link" [routerLink]="propertyPath(property)">{{ property.title }}</a>
-          </h2>
-          <p class="property-card__description">{{ property.description }}</p>
-
-          <div class="property-card__features">
-            @if (property.rooms !== null) {
-              <div class="property-card__feature">
-                <app-lucide-icon name="bed-double" />
-                <span>x {{ property.rooms }}</span>
+          <div class="property-card__surface">
+            <div class="property-card__media">
+            @if (statusRibbonFor(property); as statusRibbon) {
+              <div
+                class="property-card__status-band"
+                [class.property-card__status-band--reserved]="statusRibbon.tone === 'reserved'"
+                [class.property-card__status-band--sold]="statusRibbon.tone === 'sold'"
+                [class.property-card__status-band--rented]="statusRibbon.tone === 'rented'"
+                aria-hidden="true"
+              >
+                <span>{{ statusRibbon.label }}</span>
               </div>
             }
-            @if (property.bathrooms !== null) {
-              <div class="property-card__feature">
-                <app-lucide-icon name="bath" />
-                <span>x {{ property.bathrooms }}</span>
+
+            @if (hasImage(property)) {
+              <div class="property-card__gallery-shell">
+                <div
+                  #cardEmblaViewport
+                  class="property-card__gallery-viewport"
+                  [attr.data-property-id]="property.id"
+                >
+                  <div class="property-card__gallery-container">
+                    @for (imageUrl of galleryImageUrlsFor(property); track imageUrl) {
+                      <a
+                        class="property-card__gallery-slide"
+                        [routerLink]="propertyPath(property)"
+                        [attr.aria-label]="'Open ' + property.title"
+                      >
+                        <img [src]="imageUrl" [alt]="property.title" draggable="false" />
+                      </a>
+                    }
+                  </div>
+                </div>
+
+                <div class="property-card__gallery-counter" [attr.aria-label]="'Gallery image ' + currentGalleryImageLabel(property)">
+                  <app-lucide-icon name="camera" />
+                  <span>{{ currentGalleryImageLabel(property) }}</span>
+                </div>
+
+                @if (hasMultipleImages(property)) {
+                  <button
+                    type="button"
+                    class="property-card__gallery-nav property-card__gallery-nav--prev"
+                    (click)="showPreviousCardImage(property.id, $event)"
+                    aria-label="Show previous property image"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14.5 5.5 8 12l6.5 6.5" />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="property-card__gallery-nav property-card__gallery-nav--next"
+                    (click)="showNextCardImage(property.id, $event)"
+                    aria-label="Show next property image"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M9.5 5.5 16 12l-6.5 6.5" />
+                    </svg>
+                  </button>
+                }
+              </div>
+              <div class="property-card__media-overlay"></div>
+            } @else {
+              <div class="property-card__media-empty">
+                <span class="property-card__media-empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                    <circle cx="9" cy="9" r="2"></circle>
+                    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                  </svg>
+                </span>
+                <strong>No images available</strong>
+                <span>This listing does not include a photo gallery yet.</span>
               </div>
             }
-            <div class="property-card__feature">
-              <app-lucide-icon name="ruler" />
-              <span>{{ areaLabelFor(property) }}</span>
-            </div>
+            <span class="property-card__city-label">
+              <app-lucide-icon name="map-pin" />
+              <span>{{ property.city }}</span>
+            </span>
           </div>
 
-          <div class="property-card__footer">
-            <div class="property-card__price-block">
-              @if (isSale(property)) {
-                <div class="property-card__price-stack">
-                  <strong class="property-card__price property-card__price--primary">
-                    <span>{{ formattedPriceParts(property.price).amount }}</span>
-                    <small>{{ formattedPriceParts(property.price).currency }}</small>
-                  </strong>
+            <div class="property-card__body">
+            @if (effectiveViewMode === 'list') {
+              <div class="property-card__badges">
+                <span class="property-card__badge">{{ propertyTypeLabels[property.propertyType] }}</span>
+                <span class="property-card__badge property-card__badge--soft">{{ transactionTypeLabels[property.transactionType] }}</span>
+                @if (isFeatured(property)) {
+                  <span class="property-card__badge property-card__badge--featured">{{ featuredBadgeLabel(property) }}</span>
+                }
+                @if (statusRibbonFor(property); as statusRibbon) {
+                  <span
+                    class="property-card__badge property-card__badge--status"
+                    [class.property-card__badge--reserved]="statusRibbon.tone === 'reserved'"
+                    [class.property-card__badge--sold]="statusRibbon.tone === 'sold'"
+                    [class.property-card__badge--rented]="statusRibbon.tone === 'rented'"
+                  >
+                    {{ statusRibbon.label }}
+                  </span>
+                }
+              </div>
+            }
 
-                  <strong class="property-card__price property-card__price--secondary">
-                    <span>{{ formattedPricePerSquareMeter(property).amount }}</span>
-                    <small>{{ formattedPricePerSquareMeter(property).currency }}</small>
-                  </strong>
+            <h2>
+              <a class="property-card__title-link" [routerLink]="propertyPath(property)">{{ property.title }}</a>
+            </h2>
+            <p class="property-card__description">{{ property.description }}</p>
+
+            <div class="property-card__features">
+              @if (property.rooms !== null) {
+                <div class="property-card__feature">
+                  <app-lucide-icon name="bed-double" />
+                  <span>x {{ property.rooms }}</span>
                 </div>
-              } @else {
-                <strong class="property-card__price">
-                  <span>{{ formattedPriceParts(property.price).amount }}</span>
-                  <small>{{ formattedPriceParts(property.price).currency }}</small>
-                </strong>
+              }
+              @if (property.bathrooms !== null) {
+                <div class="property-card__feature">
+                  <app-lucide-icon name="bath" />
+                  <span>x {{ property.bathrooms }}</span>
+                </div>
+              }
+              <div class="property-card__feature">
+                <app-lucide-icon name="ruler" />
+                <span>{{ areaLabelFor(property) }}</span>
+              </div>
+              @if (hasPlotPurpose(property)) {
+                <div class="property-card__feature">
+                  <app-lucide-icon name="settings" />
+                  <span>{{ plotPurposeLabelFor(property) }}</span>
+                </div>
               }
             </div>
 
-            <div class="property-card__footer-actions">
-              <a class="property-card__footer-icon" [routerLink]="propertyEditPath(property)" aria-label="Edit property">
-                <app-lucide-icon name="settings" />
-              </a>
-              <button class="property-card__footer-icon property-card__footer-icon--danger" type="button" (click)="deleteProperty(property.id)" aria-label="Delete property">
-                <app-lucide-icon name="trash" />
-              </button>
+            <div class="property-card__footer">
+              <div class="property-card__footer-owner">
+                <span class="property-card__footer-owner-avatar" aria-hidden="true">
+                  @if (hasOwnerAvatar(property)) {
+                    <img [src]="ownerAvatarUrl(property)" [alt]="ownerDisplayName(property)" />
+                  } @else {
+                    {{ ownerInitials(property) }}
+                  }
+                </span>
+                <div class="property-card__footer-owner-copy">
+                  <strong class="property-card__footer-owner-name">{{ ownerDisplayName(property) }}</strong>
+                </div>
+              </div>
+
+              <div class="property-card__price-block">
+                @if (isSale(property)) {
+                  <div class="property-card__price-stack">
+                    <strong class="property-card__price property-card__price--primary">
+                      <span>{{ formattedPriceParts(property.price).amount }}</span>
+                      <small>{{ formattedPriceParts(property.price).currency }}</small>
+                    </strong>
+
+                    <strong class="property-card__price property-card__price--secondary">
+                      <span>{{ formattedPricePerSquareMeter(property).amount }}</span>
+                      <small>{{ formattedPricePerSquareMeter(property).currency }}</small>
+                    </strong>
+                  </div>
+                } @else {
+                  <strong class="property-card__price">
+                    <span>{{ formattedPriceParts(property.price).amount }}</span>
+                    <small>{{ formattedPriceParts(property.price).currency }}</small>
+                  </strong>
+                }
+              </div>
+            </div>
             </div>
           </div>
+        </article>
+      }
+    </section>
+  }
+
+  @if (hasPagination) {
+    <section class="pagination">
+      <div class="pagination__page-size">
+        <label>Listings per page</label>
+        <app-ui-select
+          [options]="pageSizeSelectOptions"
+          [value]="pageSize"
+          [fullWidth]="false"
+          appearance="compact"
+          ariaLabel="Listings per page"
+          (valueChange)="setPageSize(+$any($event))"
+        />
+      </div>
+
+      <nav class="pagination__controls" aria-label="Property listing pages">
+        <button
+          type="button"
+          class="pagination__button pagination__button--nav"
+          [disabled]="!hasPreviousPage"
+          (click)="goToPage(currentPage - 1)"
+        >
+          Previous
+        </button>
+
+        <div class="pagination__pages">
+          @for (item of paginationItems; track $index) {
+            @if (isPageNumber(item)) {
+              <button
+                type="button"
+                class="pagination__button pagination__button--page"
+                [class.pagination__button--active]="item === currentPage"
+                [attr.aria-current]="item === currentPage ? 'page' : null"
+                (click)="goToPage(item)"
+              >
+                {{ item }}
+              </button>
+            } @else {
+              <span class="pagination__ellipsis" aria-hidden="true">...</span>
+            }
+          }
         </div>
-      </article>
-    }
-  </section>
+
+        <button
+          type="button"
+          class="pagination__button pagination__button--nav"
+          [disabled]="!hasNextPage"
+          (click)="goToPage(currentPage + 1)"
+        >
+          Next
+        </button>
+      </nav>
+    </section>
+  }
 }

@@ -1,11 +1,15 @@
-import { CommonModule, DOCUMENT } from '@angular/common';
+import { CommonModule, DOCUMENT, Location } from '@angular/common';
 import { Component, DestroyRef, ElementRef, HostListener, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import EmblaCarousel, { type EmblaCarouselType, type EmblaOptionsType } from 'embla-carousel';
+import { forkJoin } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { LucideIconComponent } from '../../../shared/components/lucide-icon.component';
-import { Property } from '../models/property.model';
+import { PROPERTY_FLOOR_CATEGORY_LABELS, PROPERTY_PLOT_PURPOSE_LABELS, Property, type PropertyFormPayload } from '../models/property.model';
+import { PropertyStatus } from '../models/property-status';
 import { PROPERTY_MARKET_TYPE_LABELS, PROPERTY_TYPE_LABELS } from '../models/property-taxonomy';
 import { PROPERTY_TRANSACTION_TYPE_LABELS } from '../models/property-transaction-type';
 import {
@@ -22,19 +26,30 @@ type DescriptionBlock =
   | { type: 'paragraph'; lines: string[] }
   | { type: 'list'; ordered: boolean; items: string[] };
 
+type PropertyStatusRibbon = {
+  label: string;
+  tone: 'reserved' | 'sold' | 'rented';
+};
+
+const DETAIL_SIDEBAR_SECTION_SIZE = 4;
+const DETAIL_SIDEBAR_FETCH_SIZE = 8;
+
 @Component({
   selector: 'app-property-detail-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideIconComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, LucideIconComponent],
   templateUrl: './property-detail-page.component.html',
   styleUrl: './property-detail-page.component.scss'
 })
 export class PropertyDetailPageComponent {
   private readonly document = inject(DOCUMENT);
+  private readonly location = inject(Location);
+  private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly propertyApiService = inject(PropertyApiService);
+  readonly authService = inject(AuthService);
 
   private mainEmbla?: EmblaCarouselType;
   private lightboxEmbla?: EmblaCarouselType;
@@ -50,6 +65,9 @@ export class PropertyDetailPageComponent {
   readonly transactionTypeLabels = PROPERTY_TRANSACTION_TYPE_LABELS;
   readonly propertyTypeLabels = PROPERTY_TYPE_LABELS;
   readonly marketTypeLabels = PROPERTY_MARKET_TYPE_LABELS;
+  readonly floorCategoryLabels = PROPERTY_FLOOR_CATEGORY_LABELS;
+  readonly plotPurposeLabels = PROPERTY_PLOT_PURPOSE_LABELS;
+  readonly buildPropertyPath = buildPropertyPath;
 
   property?: Property;
   descriptionBlocks: DescriptionBlock[] = [];
@@ -59,6 +77,15 @@ export class PropertyDetailPageComponent {
   isLightboxOpen = false;
   lightboxImageIndex = 0;
   isActionsMenuOpen = false;
+  isFeatureActionPending = false;
+  featuredSidebarProperties: Property[] = [];
+  newestSidebarProperties: Property[] = [];
+  readonly inquiryForm = this.formBuilder.group({
+    fullName: this.formBuilder.nonNullable.control(''),
+    phoneNumber: this.formBuilder.nonNullable.control(''),
+    email: this.formBuilder.nonNullable.control(''),
+    message: this.formBuilder.nonNullable.control('')
+  });
 
   @ViewChild('mainEmblaViewport')
   set mainEmblaViewportRef(ref: ElementRef<HTMLDivElement> | undefined) {
@@ -84,16 +111,29 @@ export class PropertyDetailPageComponent {
       this.destroyCarousels();
     });
 
-    const slug = this.route.snapshot.paramMap.get('slug');
-    const id = parsePropertyIdFromSlug(slug);
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((paramMap) => {
+        const slug = paramMap.get('slug');
+        const id = parsePropertyIdFromSlug(slug);
 
-    if (!Number.isFinite(id)) {
-      this.errorMessage = 'Could not load property details.';
-      this.isLoading = false;
-      return;
-    }
+        this.closeActionsMenu();
+        this.closeLightbox();
+        this.currentImageIndex = 0;
+        this.lightboxImageIndex = 0;
 
-    this.loadProperty(id, slug);
+        if (!Number.isFinite(id)) {
+          this.property = undefined;
+          this.descriptionBlocks = [];
+          this.featuredSidebarProperties = [];
+          this.newestSidebarProperties = [];
+          this.errorMessage = 'Could not load property details.';
+          this.isLoading = false;
+          return;
+        }
+
+        this.loadProperty(id, slug);
+      });
   }
 
   galleryImageUrlsFor(property: Property): string[] {
@@ -172,7 +212,7 @@ export class PropertyDetailPageComponent {
       amount: new Intl.NumberFormat('pl-PL', {
         maximumFractionDigits: 0
       }).format(price),
-      currency: 'PLN'
+      currency: 'zł'
     };
   }
 
@@ -183,19 +223,186 @@ export class PropertyDetailPageComponent {
 
     return `${new Intl.NumberFormat('pl-PL', {
       maximumFractionDigits: 0
-    }).format(property.price / property.area)} PLN / sq m`;
+    }).format(property.price / property.area)} zł/m²`;
   }
 
   locationLabelFor(property: Property): string {
     return formatLocation(property);
   }
 
+  updatedAtLabelFor(property: Property): string {
+    const date = new Date(property.updatedAt);
+
+    if (Number.isNaN(date.getTime())) {
+      return '-';
+    }
+
+    return new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    }).format(date);
+  }
+
   detailValue(value: string | null | undefined): string {
     return value && value.trim() ? value : '-';
   }
 
+  buildYearLabelFor(property: Property): string {
+    return property.buildYear !== null ? String(property.buildYear) : '-';
+  }
+
+  goBack(): void {
+    if (window.history.length > 1) {
+      this.location.back();
+      return;
+    }
+
+    void this.router.navigate(['/properties']);
+  }
+
+  overviewItemCount(property: Property): number {
+    let count = 2;
+
+    if (property.plotPurpose?.trim()) {
+      count += 1;
+    }
+
+    if (property.plotWidth !== null && property.plotLength !== null) {
+      count += 1;
+    }
+
+    if (property.rooms !== null) {
+      count += 1;
+    }
+
+    if (property.bathrooms !== null) {
+      count += 1;
+    }
+
+    if (this.hasFloorDetails(property)) {
+      count += 1;
+    }
+
+    if (property.buildYear !== null) {
+      count += 1;
+    }
+
+    return count;
+  }
+
+  overviewGridTemplate(property: Property): string | null {
+    const count = this.overviewItemCount(property);
+    return count >= 4 ? `repeat(${count}, minmax(0, 1fr))` : null;
+  }
+
+  hasPlotPurpose(property: Property): boolean {
+    return !!property.plotPurpose?.trim();
+  }
+
+  hasPlotDimensions(property: Property): boolean {
+    return property.plotWidth !== null && property.plotLength !== null;
+  }
+
+  plotPurposeLabelFor(property: Property): string {
+    const plotPurpose = property.plotPurpose?.trim();
+    if (!plotPurpose) {
+      return '-';
+    }
+
+    return this.plotPurposeLabels[plotPurpose as keyof typeof PROPERTY_PLOT_PURPOSE_LABELS] ?? plotPurpose;
+  }
+
+  plotDimensionsLabelFor(property: Property): string {
+    if (!this.hasPlotDimensions(property)) {
+      return '-';
+    }
+
+    return `${property.plotWidth?.toFixed(2)} x ${property.plotLength?.toFixed(2)} m`;
+  }
+
+  hasFloorDetails(property: Property): boolean {
+    return property.floorCategory !== null && property.totalFloors !== null;
+  }
+
+  floorLabelFor(property: Property): string {
+    if (!this.hasFloorDetails(property) || property.floorCategory === null || property.totalFloors === null) {
+      return '-';
+    }
+
+    if (property.floorCategory === 'STANDARD' && property.floorNumber !== null) {
+      return `${property.floorNumber} / ${property.totalFloors}`;
+    }
+
+    return `${this.floorCategoryLabels[property.floorCategory]} / ${property.totalFloors}`;
+  }
+
   inquiryMessageTemplateFor(property: Property): string {
     return `I am interested in the property "${property.title}" (ID: #${property.id}).`;
+  }
+
+  statusRibbonFor(property: Property): PropertyStatusRibbon | null {
+    const ribbons: Partial<Record<PropertyStatus, PropertyStatusRibbon>> = {
+      RESERVED: { label: 'Reserved', tone: 'reserved' },
+      SOLD: { label: 'Sold', tone: 'sold' },
+      RENTED: { label: 'Rented', tone: 'rented' }
+    };
+
+    return ribbons[property.status] ?? null;
+  }
+
+  ownerDisplayName(property: Property): string {
+    return property.ownerName?.trim() || 'Platform team';
+  }
+
+  ownerEmail(property: Property): string {
+    return property.ownerEmail?.trim() || '-';
+  }
+
+  ownerPhoneNumber(property: Property): string {
+    return property.ownerPhoneNumber?.trim() || '-';
+  }
+
+  ownerPosition(property: Property): string {
+    return property.ownerPosition?.trim() || 'Listing Agent';
+  }
+
+  ownerAvatarUrl(property: Property): string {
+    return property.ownerAvatarUrl?.trim() || '';
+  }
+
+  hasOwnerAvatar(property: Property): boolean {
+    return !!this.ownerAvatarUrl(property);
+  }
+
+  ownerEmailHref(property: Property): string | null {
+    const email = property.ownerEmail?.trim();
+    return email ? `mailto:${email}` : null;
+  }
+
+  ownerPhoneHref(property: Property): string | null {
+    const phoneNumber = property.ownerPhoneNumber?.trim();
+    return phoneNumber ? `tel:${phoneNumber.replace(/\s+/g, '')}` : null;
+  }
+
+  ownerInitials(property: Property): string {
+    return this.ownerDisplayName(property)
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('');
+  }
+
+  canManage(property: Property): boolean {
+    return this.authService.canManageProperty(property);
+  }
+
+  isFeatured(property: Property): boolean {
+    return property.featured;
+  }
+
+  featuredBadgeLabel(property: Property): string {
+    return property.featured ? 'Featured' : '';
   }
 
   propertyEditPath(property: Property): string[] {
@@ -234,6 +441,40 @@ export class PropertyDetailPageComponent {
       });
   }
 
+  toggleFeatured(): void {
+    if (!this.property || this.isFeatureActionPending) {
+      return;
+    }
+
+    const nextFeatured = !this.property.featured;
+    this.closeActionsMenu();
+    this.isFeatureActionPending = true;
+    this.errorMessage = '';
+
+    this.propertyApiService.updateProperty(this.property.id, this.toPropertyFormPayload(this.property, { featured: nextFeatured }))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (property) => {
+          this.property = property;
+          this.isFeatureActionPending = false;
+          this.loadSidebarListings(property.id);
+        },
+        error: () => {
+          this.isFeatureActionPending = false;
+          this.errorMessage = `Could not ${nextFeatured ? 'mark this property as featured' : 'remove the featured mark from this property'}.`;
+        }
+      });
+  }
+
+  sidebarPriceLabelFor(property: Property): string {
+    const price = this.formattedPriceParts(property.price);
+    return `${price.amount} ${price.currency}`;
+  }
+
+  sidebarLocationLabelFor(property: Property): string {
+    return property.city.trim();
+  }
+
   @HostListener('document:keydown', ['$event'])
   handleDocumentKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && this.isActionsMenuOpen) {
@@ -268,6 +509,8 @@ export class PropertyDetailPageComponent {
   private loadProperty(id: number, currentSlug: string | null): void {
     this.isLoading = true;
     this.errorMessage = '';
+    this.featuredSidebarProperties = [];
+    this.newestSidebarProperties = [];
 
     this.propertyApiService.getProperty(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -275,6 +518,8 @@ export class PropertyDetailPageComponent {
         next: (property) => {
           this.property = property;
           this.descriptionBlocks = this.parseDescription(property.description);
+          this.prefillInquiryForm(property);
+          this.loadSidebarListings(property.id);
           this.currentImageIndex = 0;
           this.isLoading = false;
           this.scheduleCarouselInit();
@@ -289,6 +534,52 @@ export class PropertyDetailPageComponent {
           this.isLoading = false;
         }
       });
+  }
+
+  private loadSidebarListings(currentPropertyId: number): void {
+    forkJoin({
+      featured: this.propertyApiService.getFeaturedProperties(DETAIL_SIDEBAR_FETCH_SIZE),
+      newest: this.propertyApiService.getNewestProperties(DETAIL_SIDEBAR_FETCH_SIZE)
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ featured, newest }) => {
+          const featuredSidebarCandidates = featured
+            .filter((property) => property.id !== currentPropertyId)
+            .slice(0, DETAIL_SIDEBAR_SECTION_SIZE);
+          const featuredSidebarProperties = featuredSidebarCandidates.length >= DETAIL_SIDEBAR_SECTION_SIZE
+            ? featuredSidebarCandidates
+            : [];
+          const featuredIds = new Set(featuredSidebarProperties.map((property) => property.id));
+
+          this.featuredSidebarProperties = featuredSidebarProperties;
+          this.newestSidebarProperties = newest
+            .filter((property) => property.id !== currentPropertyId && !featuredIds.has(property.id))
+            .slice(0, DETAIL_SIDEBAR_SECTION_SIZE);
+        },
+        error: () => {
+          this.featuredSidebarProperties = [];
+          this.newestSidebarProperties = [];
+        }
+      });
+  }
+
+  private prefillInquiryForm(property: Property): void {
+    const currentUser = this.authService.currentUser();
+
+    this.inquiryForm.patchValue({
+      message: this.inquiryMessageTemplateFor(property)
+    });
+
+    if (!currentUser || currentUser.id === property.ownerId) {
+      return;
+    }
+
+    this.inquiryForm.patchValue({
+      fullName: currentUser.displayName,
+      phoneNumber: currentUser.phoneNumber?.trim() || '',
+      email: currentUser.email
+    });
   }
 
   private scheduleCarouselInit(): void {
@@ -448,5 +739,36 @@ export class PropertyDetailPageComponent {
     flushList();
 
     return blocks;
+  }
+
+  private toPropertyFormPayload(property: Property, patch: Partial<Property> = {}): PropertyFormPayload {
+    const nextProperty: Property = { ...property, ...patch };
+
+    return {
+      title: nextProperty.title,
+      city: nextProperty.city,
+      country: nextProperty.country,
+      region: nextProperty.region ?? '',
+      street: nextProperty.street ?? '',
+      price: nextProperty.price,
+      area: nextProperty.area,
+      rooms: nextProperty.rooms,
+      bathrooms: nextProperty.bathrooms,
+      plotPurpose: nextProperty.plotPurpose,
+      plotWidth: nextProperty.plotWidth,
+      plotLength: nextProperty.plotLength,
+      buildYear: nextProperty.buildYear,
+      floorCategory: nextProperty.floorCategory,
+      floorNumber: nextProperty.floorNumber,
+      totalFloors: nextProperty.totalFloors,
+      description: nextProperty.description,
+      imageUrl: nextProperty.imageUrl?.trim() || '',
+      imageUrls: (nextProperty.imageUrls ?? []).map((imageUrl) => imageUrl.trim()).filter(Boolean),
+      propertyType: nextProperty.propertyType,
+      marketType: nextProperty.marketType,
+      transactionType: nextProperty.transactionType,
+      featured: nextProperty.featured,
+      status: nextProperty.status
+    };
   }
 }
