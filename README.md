@@ -11,9 +11,13 @@ It is focused on showing practical full-stack development, API design, responsiv
 
 - Browse property listings
 - View property details with image gallery and lightbox
+- Register and sign in with secure JWT cookies
+- Role-based access for `USER`, `AGENT`, and `ADMIN`
+- Agents can create, edit, and delete only their own listings
+- Administrators can manage all listings and broader platform administration
 - Create, edit, reorder, and delete property listings
 - Responsive UI for desktop and mobile
-- REST API with validation and error handling
+- REST API with validation, CSRF protection, and error handling
 - Backend unit and controller tests
 
 ## Tech Stack
@@ -59,6 +63,10 @@ npm run start
 ```
 
 The frontend runs on `http://localhost:4200` and the backend API on `http://localhost:8080`.
+
+## Authentication Notes
+
+The application uses JWT-based authentication with `HttpOnly` cookies, CSRF protection, and role-based access control.
 
 ## Testing
 
