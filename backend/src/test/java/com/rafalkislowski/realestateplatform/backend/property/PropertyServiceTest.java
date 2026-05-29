@@ -3,6 +3,7 @@ package com.rafalkislowski.realestateplatform.backend.property;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,13 +15,24 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.rafalkislowski.realestateplatform.backend.auth.AppUserPrincipal;
 import com.rafalkislowski.realestateplatform.backend.exception.ResourceNotFoundException;
 import com.rafalkislowski.realestateplatform.backend.property.dto.CreatePropertyRequest;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertySearchCriteria;
 import com.rafalkislowski.realestateplatform.backend.property.dto.UpdatePropertyRequest;
+import com.rafalkislowski.realestateplatform.backend.user.AppUser;
+import com.rafalkislowski.realestateplatform.backend.user.AppUserRepository;
+import com.rafalkislowski.realestateplatform.backend.user.UserRole;
 
 @ExtendWith(MockitoExtension.class)
 class PropertyServiceTest {
@@ -28,18 +40,73 @@ class PropertyServiceTest {
 	@Mock
 	private PropertyRepository propertyRepository;
 
+	@Mock
+	private AppUserRepository appUserRepository;
+
 	@InjectMocks
 	private PropertyService propertyService;
+
+	private AppUserPrincipal agentPrincipal;
+
+	@BeforeEach
+	void setUp() {
+		agentPrincipal = new AppUserPrincipal(
+				10L,
+				"agent@example.com",
+				"hashed-password",
+				"Anna",
+				"Agent",
+				"+48 500 600 700",
+				null,
+				"Senior Property Advisor",
+				UserRole.AGENT,
+				true,
+				0);
+	}
 
 	@Test
 	void shouldReturnAllProperties() {
 		Property property = property(1L, "City apartment");
-		when(propertyRepository.findAll()).thenReturn(List.of(property));
+		when(propertyRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(property)));
 
-		var result = propertyService.findAll();
+		var result = propertyService.findAll(PageRequest.of(0, 9), new PropertySearchCriteria());
 
-		assertThat(result).hasSize(1);
-		assertThat(result.getFirst().title()).isEqualTo("City apartment");
+		assertThat(result.items()).hasSize(1);
+		assertThat(result.items().getFirst().title()).isEqualTo("City apartment");
+		assertThat(result.totalItems()).isEqualTo(1);
+	}
+
+	@Test
+	void shouldUseCustomStatusPrioritySortingForDefaultPublicOrder() {
+		Property property = property(1L, "City apartment");
+		when(propertyRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(property)));
+
+		propertyService.findAll(
+				PageRequest.of(
+						0,
+						9,
+						Sort.by(
+								Sort.Order.asc("statusPriority"),
+								Sort.Order.desc("updatedAt"),
+								Sort.Order.desc("id"))),
+				new PropertySearchCriteria());
+
+		ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+		verify(propertyRepository).findAll(any(Specification.class), pageableCaptor.capture());
+
+		Pageable pageable = pageableCaptor.getValue();
+		assertThat(pageable.getSort().isSorted()).isFalse();
+	}
+
+	@Test
+	void shouldFilterPropertiesByOwnerForNonAdminManageView() {
+		Property property = property(1L, "Managed property");
+		when(propertyRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(property)));
+
+		var result = propertyService.findMine(agentPrincipal, PageRequest.of(0, 9), new PropertySearchCriteria());
+
+		assertThat(result.items()).hasSize(1);
+		assertThat(result.items().getFirst().ownerId()).isEqualTo(agentPrincipal.id());
 	}
 
 	@Test
@@ -65,6 +132,13 @@ class PropertyServiceTest {
 				new BigDecimal("68.50"),
 				4,
 				2,
+				null,
+				null,
+				null,
+				2019,
+				PropertyFloorCategory.STANDARD,
+				3,
+				5,
 				"Bright loft in city center",
 				"https://images.example.com/loft.jpg",
 				List.of(
@@ -73,25 +147,38 @@ class PropertyServiceTest {
 				PropertyType.APARTMENT,
 				PropertyMarketType.PRIMARY,
 				PropertyTransactionType.SALE,
+				true,
 				PropertyStatus.ACTIVE);
 		when(propertyRepository.save(any(Property.class))).thenAnswer(invocation -> {
 			Property property = invocation.getArgument(0);
 			property.setId(2L);
 			return property;
 		});
+		when(appUserRepository.findById(agentPrincipal.id())).thenReturn(Optional.of(owner()));
 
-		var result = propertyService.create(request);
+		var result = propertyService.create(request, agentPrincipal);
 
 		assertThat(result.id()).isEqualTo(2L);
+		assertThat(result.ownerId()).isEqualTo(agentPrincipal.id());
+		assertThat(result.ownerName()).isEqualTo("Anna Agent");
+		assertThat(result.ownerEmail()).isEqualTo("agent@example.com");
+		assertThat(result.ownerPhoneNumber()).isEqualTo("+48 500 600 700");
+		assertThat(result.ownerAvatarUrl()).isNull();
+		assertThat(result.ownerPosition()).isEqualTo("Senior Property Advisor");
 		assertThat(result.title()).isEqualTo("Modern loft");
 		assertThat(result.country()).isEqualTo("Poland");
 		assertThat(result.rooms()).isEqualTo(4);
+		assertThat(result.buildYear()).isEqualTo(2019);
+		assertThat(result.floorCategory()).isEqualTo(PropertyFloorCategory.STANDARD);
+		assertThat(result.floorNumber()).isEqualTo(3);
+		assertThat(result.totalFloors()).isEqualTo(5);
 		assertThat(result.imageUrl()).isEqualTo("https://images.example.com/loft.jpg");
 		assertThat(result.imageUrls()).containsExactly(
 				"https://images.example.com/loft.jpg",
 				"https://images.example.com/loft-living.jpg");
 		assertThat(result.propertyType()).isEqualTo(PropertyType.APARTMENT);
 		assertThat(result.transactionType()).isEqualTo(PropertyTransactionType.SALE);
+		assertThat(result.featured()).isTrue();
 		assertThat(result.status()).isEqualTo(PropertyStatus.ACTIVE);
 		verify(propertyRepository).save(any(Property.class));
 	}
@@ -100,7 +187,7 @@ class PropertyServiceTest {
 	void shouldUpdateProperty() {
 		Property property = property(1L, "Old title");
 		when(propertyRepository.findById(1L)).thenReturn(Optional.of(property));
-		when(propertyRepository.save(property)).thenReturn(property);
+		when(propertyRepository.save(eq(property))).thenReturn(property);
 
 		var result = propertyService.update(1L, new UpdatePropertyRequest(
 				"Updated title",
@@ -112,6 +199,13 @@ class PropertyServiceTest {
 				new BigDecimal("74.25"),
 				5,
 				2,
+				null,
+				null,
+				null,
+				2014,
+				null,
+				null,
+				null,
 				"Updated description",
 				"https://images.example.com/gdansk.jpg",
 				List.of(
@@ -120,17 +214,20 @@ class PropertyServiceTest {
 				PropertyType.HOUSE,
 				PropertyMarketType.SECONDARY,
 				PropertyTransactionType.RENT,
-				PropertyStatus.RESERVED));
+				true,
+				PropertyStatus.RESERVED), agentPrincipal);
 
 		assertThat(result.title()).isEqualTo("Updated title");
 		assertThat(result.city()).isEqualTo("Gdansk");
 		assertThat(result.street()).isEqualTo("ul. Dluga 14");
 		assertThat(result.imageUrl()).isEqualTo("https://images.example.com/gdansk.jpg");
+		assertThat(result.buildYear()).isEqualTo(2014);
 		assertThat(result.imageUrls()).containsExactly(
 				"https://images.example.com/gdansk.jpg",
 				"https://images.example.com/gdansk-garden.jpg");
 		assertThat(result.marketType()).isEqualTo(PropertyMarketType.SECONDARY);
 		assertThat(result.transactionType()).isEqualTo(PropertyTransactionType.RENT);
+		assertThat(result.featured()).isTrue();
 		assertThat(result.status()).isEqualTo(PropertyStatus.RESERVED);
 	}
 
@@ -139,7 +236,7 @@ class PropertyServiceTest {
 		Property property = property(1L, "To delete");
 		when(propertyRepository.findById(1L)).thenReturn(Optional.of(property));
 
-		propertyService.delete(1L);
+		propertyService.delete(1L, agentPrincipal);
 
 		verify(propertyRepository).delete(property);
 	}
@@ -165,8 +262,13 @@ class PropertyServiceTest {
 		property.setArea(new BigDecimal("57.25"));
 		property.setRooms(3);
 		property.setBathrooms(2);
+		property.setBuildYear(2018);
+		property.setFloorCategory(PropertyFloorCategory.STANDARD);
+		property.setFloorNumber(2);
+		property.setTotalFloors(5);
 		property.setDescription("Comfortable apartment");
 		property.setImageUrl("https://images.example.com/property.jpg");
+		property.setOwner(owner());
 		PropertyImage primaryImage = new PropertyImage();
 		primaryImage.setProperty(property);
 		primaryImage.setUrl("https://images.example.com/property.jpg");
@@ -194,5 +296,20 @@ class PropertyServiceTest {
 		}
 
 		return property;
+	}
+
+	private AppUser owner() {
+		AppUser owner = new AppUser();
+		owner.setId(agentPrincipal.id());
+		owner.setEmail(agentPrincipal.email());
+		owner.setPasswordHash(agentPrincipal.passwordHash());
+		owner.setFirstName(agentPrincipal.firstName());
+		owner.setLastName(agentPrincipal.lastName());
+		owner.setPhoneNumber("+48 500 600 700");
+		owner.setAvatarUrl(agentPrincipal.avatarUrl());
+		owner.setPosition(agentPrincipal.position());
+		owner.setRole(agentPrincipal.role());
+		owner.setRefreshTokenVersion(agentPrincipal.refreshTokenVersion());
+		return owner;
 	}
 }

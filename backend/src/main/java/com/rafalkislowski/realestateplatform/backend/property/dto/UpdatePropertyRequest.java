@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.rafalkislowski.realestateplatform.backend.property.PropertyMarketType;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyFloorCategory;
+import com.rafalkislowski.realestateplatform.backend.property.PropertyPlotPurpose;
 import com.rafalkislowski.realestateplatform.backend.property.PropertyStatus;
 import com.rafalkislowski.realestateplatform.backend.property.PropertyTransactionType;
 import com.rafalkislowski.realestateplatform.backend.property.PropertyType;
@@ -34,6 +36,15 @@ public record UpdatePropertyRequest(
 		BigDecimal area,
 		Integer rooms,
 		Integer bathrooms,
+		PropertyPlotPurpose plotPurpose,
+		@DecimalMin(value = "0.0", inclusive = false, message = "Plot width must be greater than 0")
+		BigDecimal plotWidth,
+		@DecimalMin(value = "0.0", inclusive = false, message = "Plot length must be greater than 0")
+		BigDecimal plotLength,
+		Integer buildYear,
+		PropertyFloorCategory floorCategory,
+		Integer floorNumber,
+		Integer totalFloors,
 		@NotBlank(message = "Description is required")
 		@Size(max = 2000, message = "Description must be at most 2000 characters")
 		String description,
@@ -47,6 +58,7 @@ public record UpdatePropertyRequest(
 		PropertyMarketType marketType,
 		@NotNull(message = "Transaction type is required")
 		PropertyTransactionType transactionType,
+		boolean featured,
 		@NotNull(message = "Status is required")
 		PropertyStatus status) {
 }
