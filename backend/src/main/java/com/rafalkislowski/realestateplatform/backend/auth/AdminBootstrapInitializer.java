@@ -21,12 +21,9 @@ public class AdminBootstrapInitializer {
 			PasswordEncoder passwordEncoder) {
 		return args -> {
 			String adminEmail = bootstrapProperties.adminEmail().trim().toLowerCase();
-			if (appUserRepository.existsByRole(UserRole.ADMIN)
-					|| appUserRepository.existsByEmailIgnoreCase(adminEmail)) {
-				return;
-			}
+			AppUser admin = appUserRepository.findByEmailIgnoreCase(adminEmail)
+					.orElseGet(AppUser::new);
 
-			AppUser admin = new AppUser();
 			admin.setEmail(adminEmail);
 			admin.setPasswordHash(passwordEncoder.encode(bootstrapProperties.adminPassword()));
 			admin.setFirstName(bootstrapProperties.adminFirstName().trim());

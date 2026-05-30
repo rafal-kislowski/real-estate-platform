@@ -27,6 +27,7 @@ It is focused on showing practical full-stack development, API design, responsiv
 - Spring Security
 - Spring Web
 - Spring Data JPA
+- Selenium WebDriver
 - Angular
 - TypeScript
 - SCSS
@@ -79,3 +80,27 @@ cd backend
 cd frontend
 npm run build
 ```
+
+### Selenium E2E
+
+The repository also includes Selenium end-to-end tests for the current authentication and property-management flows.
+
+Before running them:
+
+- start MySQL
+- run the backend on `http://localhost:8080`
+- run the frontend on `http://localhost:4200`
+- keep the backend in the `dev` profile so the predictable bootstrap admin account is available
+
+Run the suite with:
+
+```powershell
+cd backend
+.\mvnw.cmd verify -Pselenium-e2e
+```
+
+The Selenium suite currently covers:
+
+- admin sign in and sign out
+- user registration with role-limited navigation
+- seeded property edit, search, detail view, and delete flow
