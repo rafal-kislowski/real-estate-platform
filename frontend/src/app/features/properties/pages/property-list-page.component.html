@@ -17,6 +17,7 @@
           type="text"
           formControlName="location"
           placeholder="Search by city, street, region, title..."
+          data-testid="property-location-filter-input"
         />
       </label>
     </div>
@@ -148,18 +149,18 @@
 
 @if (isDesktopFilterLayout) {
   <section class="filters-shell">
-    <form class="filters-panel" [formGroup]="filterForm" (ngSubmit)="submitFilters()">
+    <form class="filters-panel" [formGroup]="filterForm" (ngSubmit)="submitFilters()" data-testid="property-search-form">
       <ng-container [ngTemplateOutlet]="filterFieldsTemplate"></ng-container>
 
       <div class="filters-panel__actions">
-        <button type="button" class="ui-btn filters-panel__clear" (click)="clearFilters()">Clear criteria</button>
+        <button type="button" class="ui-btn filters-panel__clear" (click)="clearFilters()" data-testid="clear-filters-button">Clear criteria</button>
         <button type="button" class="filters-panel__toggle" (click)="toggleAdvancedFilters()">
           <span>{{ filterToggleLabel }}</span>
           <svg viewBox="0 0 24 24" aria-hidden="true" [class.filters-panel__toggle-icon--open]="isAdvancedFiltersOpen">
             <path d="m6 9 6 6 6-6"></path>
           </svg>
         </button>
-        <button type="submit" class="ui-btn ui-btn--primary filters-panel__submit">Search listings</button>
+        <button type="submit" class="ui-btn ui-btn--primary filters-panel__submit" data-testid="search-listings-button">Search listings</button>
       </div>
     </form>
   </section>
@@ -170,7 +171,7 @@
 <section class="results-topbar">
   <div class="results-topbar__copy">
     <h2>{{ isManageView ? 'Portfolio command center' : resultsHeading }}</h2>
-    <p class="results-topbar__summary">{{ isManageView ? manageTableSummary : resultsSummary }}</p>
+    <p class="results-topbar__summary" data-testid="results-summary">{{ isManageView ? manageTableSummary : resultsSummary }}</p>
   </div>
 
   @if (isDesktopFilterLayout) {
@@ -606,11 +607,12 @@
   } @else {
     <section
       class="property-grid"
+      data-testid="property-grid"
       [class.property-grid--cards]="effectiveViewMode === 'cards'"
       [class.property-grid--list]="effectiveViewMode === 'list'"
     >
       @for (property of properties; track property.id) {
-        <article class="property-card" [class.property-card--sale]="isSale(property)" [style.--index]="$index">
+        <article class="property-card" [class.property-card--sale]="isSale(property)" [style.--index]="$index" data-testid="property-card">
           @if (isFeatured(property)) {
             <div class="property-card__featured-ribbon" aria-label="Featured property">
               <span [attr.data-label]="featuredBadgeLabel(property)"></span>
@@ -722,7 +724,7 @@
             }
 
             <h2>
-              <a class="property-card__title-link" [routerLink]="propertyPath(property)">{{ property.title }}</a>
+              <a class="property-card__title-link" [routerLink]="propertyPath(property)" data-testid="property-title-link">{{ property.title }}</a>
             </h2>
             <p class="property-card__description">{{ property.description }}</p>
 

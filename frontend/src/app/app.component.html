@@ -7,7 +7,7 @@
   >
     <div class="topbar__inner">
       <div class="topbar__brand-row">
-        <a class="brand" routerLink="/properties">{{ title }}</a>
+        <a class="brand" routerLink="/properties" data-testid="brand-link">{{ title }}</a>
 
         <button
           type="button"
@@ -33,6 +33,7 @@
             class="nav__link nav__link--menu"
             [routerLinkActiveOptions]="{ exact: true }"
             (click)="closeMenus()"
+            data-testid="nav-listings-link"
           >
             Listings
           </a>
@@ -47,6 +48,7 @@
                 [attr.aria-expanded]="isProfileMenuOpen"
                 aria-label="Open account menu"
                 (click)="toggleProfileMenu($event)"
+                data-testid="profile-menu-trigger"
               >
                 <span class="profile-menu__avatar" aria-hidden="true">
                   @if (currentUser.avatarUrl) {
@@ -67,16 +69,16 @@
                   </div>
 
                   <div class="profile-menu__section">
-                    <a class="profile-menu__item" routerLink="/account/profile" (click)="closeMenus()">Profile</a>
+                    <a class="profile-menu__item" routerLink="/account/profile" (click)="closeMenus()" data-testid="profile-menu-profile-link">Profile</a>
                     @if (authService.canManageListings()) {
-                      <a class="profile-menu__item" routerLink="/properties/new" (click)="closeMenus()">Create property</a>
-                      <a class="profile-menu__item" routerLink="/properties/manage" (click)="closeMenus()">My properties</a>
+                      <a class="profile-menu__item" routerLink="/properties/new" (click)="closeMenus()" data-testid="profile-menu-create-property-link">Create property</a>
+                      <a class="profile-menu__item" routerLink="/properties/manage" (click)="closeMenus()" data-testid="profile-menu-manage-properties-link">My properties</a>
                     }
-                    <a class="profile-menu__item" routerLink="/account/settings" (click)="closeMenus()">Settings</a>
+                    <a class="profile-menu__item" routerLink="/account/settings" (click)="closeMenus()" data-testid="profile-menu-settings-link">Settings</a>
                   </div>
 
                   <div class="profile-menu__section profile-menu__section--footer">
-                    <button type="button" class="profile-menu__item profile-menu__item--button profile-menu__item--danger" (click)="logout()">
+                    <button type="button" class="profile-menu__item profile-menu__item--button profile-menu__item--danger" (click)="logout()" data-testid="profile-menu-sign-out-button">
                       Sign out
                     </button>
                   </div>
@@ -115,8 +117,8 @@
               </div>
             </div>
           } @else {
-            <a routerLink="/login" routerLinkActive="nav__link--active" class="nav__link">Sign in</a>
-            <a routerLink="/register" routerLinkActive="nav__link--active" class="nav__link nav__link--emphasis">Register</a>
+            <a routerLink="/login" routerLinkActive="nav__link--active" class="nav__link" data-testid="nav-sign-in-link">Sign in</a>
+            <a routerLink="/register" routerLinkActive="nav__link--active" class="nav__link nav__link--emphasis" data-testid="nav-register-link">Register</a>
           }
         </div>
       </nav>

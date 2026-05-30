@@ -1,20 +1,20 @@
 @if (isLoading) {
-  <section class="detail-page">
+  <section class="detail-page" data-testid="property-detail-page">
     <section class="detail-shell">
       <p>Loading listing details...</p>
     </section>
   </section>
 } @else if (errorMessage) {
-  <section class="detail-page">
+  <section class="detail-page" data-testid="property-detail-page">
     <section class="detail-shell detail-shell--error">
       <p>{{ errorMessage }}</p>
       <a class="ui-btn ui-btn--secondary" routerLink="/properties">Back to list</a>
     </section>
   </section>
 } @else if (property) {
-  <section class="detail-page">
+  <section class="detail-page" data-testid="property-detail-page">
     <section class="detail-shell">
-      <button type="button" class="detail-back-link" (click)="goBack()">Back</button>
+      <button type="button" class="detail-back-link" (click)="goBack()" data-testid="property-detail-back-button">Back</button>
 
       <div class="detail-top-layout">
         <div class="detail-top-main">
@@ -131,7 +131,7 @@
                 </div>
 
                 <div class="detail-header__title-row">
-                  <h1>{{ property.title }}</h1>
+                  <h1 data-testid="property-detail-title">{{ property.title }}</h1>
                 </div>
 
                 <div class="detail-header__meta-row">
@@ -435,6 +435,7 @@
           (click)="toggleActionsMenu()"
           aria-label="Open listing actions"
           [attr.aria-expanded]="isActionsMenuOpen"
+          data-testid="property-actions-trigger"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M10 8h4" />
@@ -451,7 +452,7 @@
 
         @if (isActionsMenuOpen) {
           <div class="detail-actions-rail__menu">
-            <a class="detail-actions-rail__item" [routerLink]="propertyEditPath(property)" (click)="closeActionsMenu()">
+            <a class="detail-actions-rail__item" [routerLink]="propertyEditPath(property)" (click)="closeActionsMenu()" data-testid="property-edit-link">
               Edit listing
             </a>
             <button
@@ -466,6 +467,7 @@
               type="button"
               class="detail-actions-rail__item detail-actions-rail__item--danger"
               (click)="deleteProperty()"
+              data-testid="property-delete-button"
             >
               Delete listing
             </button>

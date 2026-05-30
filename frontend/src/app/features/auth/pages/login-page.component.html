@@ -8,19 +8,19 @@
       </p>
     </div>
 
-    <form class="auth-card ui-card" [formGroup]="form" (ngSubmit)="submit()">
+    <form class="auth-card ui-card" [formGroup]="form" (ngSubmit)="submit()" data-testid="login-form">
       <div class="auth-card__header">
         <h2>Welcome back</h2>
         <p>Use your email and password to continue.</p>
       </div>
 
       @if (errorMessage) {
-        <p class="auth-card__error">{{ errorMessage }}</p>
+        <p class="auth-card__error" data-testid="login-error">{{ errorMessage }}</p>
       }
 
       <label class="auth-card__field">
         <span>Email address</span>
-        <input type="email" formControlName="email" placeholder="name@example.com" />
+        <input type="email" formControlName="email" placeholder="name@example.com" data-testid="login-email-input" />
         @if (fieldError('email')) {
           <small>{{ fieldError('email') }}</small>
         }
@@ -28,13 +28,13 @@
 
       <label class="auth-card__field">
         <span>Password</span>
-        <input type="password" formControlName="password" placeholder="Your password" />
+        <input type="password" formControlName="password" placeholder="Your password" data-testid="login-password-input" />
         @if (fieldError('password')) {
           <small>{{ fieldError('password') }}</small>
         }
       </label>
 
-      <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSubmitting">
+      <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSubmitting" data-testid="login-submit-button">
         {{ isSubmitting ? 'Signing in...' : 'Sign in' }}
       </button>
 

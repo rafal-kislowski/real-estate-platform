@@ -1,5 +1,5 @@
 @if (isLoading) {
-  <section class="form-card">
+  <section class="form-card" data-testid="property-form-page">
     <p>Loading listing...</p>
   </section>
 } @else {
@@ -9,14 +9,14 @@
         <h1>{{ isEditMode ? 'Update property listing' : 'Add property listing' }}</h1>
       </div>
 
-      <button type="button" class="ui-btn ui-btn--secondary" (click)="goBack()">Back</button>
+      <button type="button" class="ui-btn ui-btn--secondary" (click)="goBack()" data-testid="property-form-back-button">Back</button>
     </div>
 
     @if (errorMessage) {
-      <div class="form-card__alert">{{ errorMessage }}</div>
+      <div class="form-card__alert" data-testid="property-form-error">{{ errorMessage }}</div>
     }
 
-    <form [formGroup]="form" (ngSubmit)="submit()" class="property-form">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="property-form" data-testid="property-form">
       <section class="form-section">
         <div class="form-section__header">
           <h2>Overview</h2>
@@ -25,7 +25,7 @@
         <div class="property-form__row property-form__row--triple">
           <label class="property-form__field property-form__field--span-2">
             <span>Title</span>
-            <input type="text" formControlName="title" />
+            <input type="text" formControlName="title" data-testid="property-title-input" />
             @if (fieldError('title')) {
               <small>{{ fieldError('title') }}</small>
             }
@@ -33,7 +33,7 @@
 
           <label>
             <span>Price (zł)</span>
-            <input type="number" formControlName="price" min="1" />
+            <input type="number" formControlName="price" min="1" data-testid="property-price-input" />
             @if (fieldError('price')) {
               <small>{{ fieldError('price') }}</small>
             }
@@ -43,7 +43,7 @@
         <div class="property-form__row property-form__row--quad">
           <label>
             <span>Property type</span>
-            <app-ui-select formControlName="propertyType" [options]="propertyTypeOptions" ariaLabel="Property type" />
+            <app-ui-select formControlName="propertyType" [options]="propertyTypeOptions" ariaLabel="Property type" data-testid="property-type-select" />
             @if (fieldError('propertyType')) {
               <small>{{ fieldError('propertyType') }}</small>
             }
@@ -51,7 +51,7 @@
 
           <label>
             <span>Transaction</span>
-            <app-ui-select formControlName="transactionType" [options]="transactionTypeOptions" ariaLabel="Transaction type" />
+            <app-ui-select formControlName="transactionType" [options]="transactionTypeOptions" ariaLabel="Transaction type" data-testid="property-transaction-type-select" />
             @if (fieldError('transactionType')) {
               <small>{{ fieldError('transactionType') }}</small>
             }
@@ -59,7 +59,7 @@
 
           <label>
             <span>Market</span>
-            <app-ui-select formControlName="marketType" [options]="marketTypeOptions" ariaLabel="Market type" />
+            <app-ui-select formControlName="marketType" [options]="marketTypeOptions" ariaLabel="Market type" data-testid="property-market-type-select" />
             @if (fieldError('marketType')) {
               <small>{{ fieldError('marketType') }}</small>
             }
@@ -67,7 +67,7 @@
 
           <label>
             <span>Status</span>
-            <app-ui-select formControlName="status" [options]="statusOptions" ariaLabel="Property status" />
+            <app-ui-select formControlName="status" [options]="statusOptions" ariaLabel="Property status" data-testid="property-status-select" />
             @if (fieldError('status')) {
               <small>{{ fieldError('status') }}</small>
             }
@@ -92,7 +92,7 @@
         <div class="property-form__row">
           <label>
             <span>Country</span>
-            <input type="text" formControlName="country" />
+            <input type="text" formControlName="country" data-testid="property-country-input" />
             @if (fieldError('country')) {
               <small>{{ fieldError('country') }}</small>
             }
@@ -100,7 +100,7 @@
 
           <label>
             <span>City</span>
-            <input type="text" formControlName="city" />
+            <input type="text" formControlName="city" data-testid="property-city-input" />
             @if (fieldError('city')) {
               <small>{{ fieldError('city') }}</small>
             }
@@ -110,7 +110,7 @@
         <div class="property-form__row">
           <label>
             <span>Region / State / County</span>
-            <input type="text" formControlName="region" />
+            <input type="text" formControlName="region" data-testid="property-region-input" />
             @if (fieldError('region')) {
               <small>{{ fieldError('region') }}</small>
             }
@@ -118,7 +118,7 @@
 
           <label>
             <span>Street</span>
-            <input type="text" formControlName="street" />
+            <input type="text" formControlName="street" data-testid="property-street-input" />
             @if (fieldError('street')) {
               <small>{{ fieldError('street') }}</small>
             }
@@ -135,14 +135,14 @@
           <div class="property-form__row property-form__row--quad">
             <label>
               <span>Area (m²)</span>
-              <input type="number" formControlName="area" min="0.01" step="0.01" />
+              <input type="number" formControlName="area" min="0.01" step="0.01" data-testid="property-area-input" />
               @if (fieldError('area')) {
                 <small>{{ fieldError('area') }}</small>
               }
             </label>
             <label>
               <span>Plot purpose</span>
-              <app-ui-select formControlName="plotPurpose" [options]="plotPurposeOptions" ariaLabel="Plot purpose" />
+              <app-ui-select formControlName="plotPurpose" [options]="plotPurposeOptions" ariaLabel="Plot purpose" data-testid="property-plot-purpose-select" />
               @if (fieldError('plotPurpose')) {
                 <small>{{ fieldError('plotPurpose') }}</small>
               }
@@ -167,7 +167,7 @@
           <div class="property-form__row property-form__row--triple">
             <label>
               <span>Area (m²)</span>
-              <input type="number" formControlName="area" min="0.01" step="0.01" />
+              <input type="number" formControlName="area" min="0.01" step="0.01" data-testid="property-area-input" />
               @if (fieldError('area')) {
                 <small>{{ fieldError('area') }}</small>
               }
@@ -175,7 +175,7 @@
 
             <label>
               <span>Rooms</span>
-              <input type="number" formControlName="rooms" min="1" />
+              <input type="number" formControlName="rooms" min="1" data-testid="property-rooms-input" />
               @if (fieldError('rooms')) {
                 <small>{{ fieldError('rooms') }}</small>
               }
@@ -183,7 +183,7 @@
 
             <label>
               <span>Bathrooms</span>
-              <input type="number" formControlName="bathrooms" min="1" />
+              <input type="number" formControlName="bathrooms" min="1" data-testid="property-bathrooms-input" />
               @if (fieldError('bathrooms')) {
                 <small>{{ fieldError('bathrooms') }}</small>
               }
@@ -194,7 +194,7 @@
             @if (hasBuildYearField()) {
               <label>
                 <span>Build year</span>
-                <input type="number" formControlName="buildYear" min="1800" [max]="currentYear + 1" />
+                <input type="number" formControlName="buildYear" min="1800" [max]="currentYear + 1" data-testid="property-build-year-input" />
                 @if (fieldError('buildYear')) {
                   <small>{{ fieldError('buildYear') }}</small>
                 }
@@ -204,7 +204,7 @@
             @if (hasFloorFields()) {
               <label>
                 <span>Floor type</span>
-                <app-ui-select formControlName="floorCategory" [options]="floorCategoryOptions" ariaLabel="Floor type" />
+                <app-ui-select formControlName="floorCategory" [options]="floorCategoryOptions" ariaLabel="Floor type" data-testid="property-floor-category-select" />
                 @if (fieldError('floorCategory')) {
                   <small>{{ fieldError('floorCategory') }}</small>
                 }
@@ -213,7 +213,7 @@
               @if (usesNumberedFloor()) {
                 <label>
                   <span>Floor number</span>
-                  <input type="number" formControlName="floorNumber" min="1" />
+                  <input type="number" formControlName="floorNumber" min="1" data-testid="property-floor-number-input" />
                   @if (fieldError('floorNumber')) {
                     <small>{{ fieldError('floorNumber') }}</small>
                   }
@@ -224,7 +224,7 @@
 
               <label>
                 <span>Total floors</span>
-                <input type="number" formControlName="totalFloors" min="1" />
+                <input type="number" formControlName="totalFloors" min="1" data-testid="property-total-floors-input" />
                 @if (fieldError('totalFloors')) {
                   <small>{{ fieldError('totalFloors') }}</small>
                 }
@@ -318,7 +318,7 @@
 
             <label class="property-form__description-field">
               <span>Description</span>
-              <textarea rows="8" formControlName="description"></textarea>
+              <textarea rows="8" formControlName="description" data-testid="property-description-input"></textarea>
               <small class="property-form__description-hint">
                 Use empty lines for paragraphs, `-` for bullet points, or `1.` for numbered lists.
               </small>
@@ -331,7 +331,7 @@
       </section>
 
       <div class="form-card__actions">
-        <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSaving">
+        <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSaving" data-testid="property-submit-button">
           {{ isSaving ? 'Saving...' : (isEditMode ? 'Update listing' : 'Create listing') }}
         </button>
       </div>
