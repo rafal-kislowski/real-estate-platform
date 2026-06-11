@@ -20,9 +20,6 @@ import com.rafalkislowski.realestateplatform.backend.e2e.TestDataFactory.Propert
 
 final class BackendApiClient {
 
-	private static final String API_BASE_URL = System.getProperty("selenium.api-base-url", "http://localhost:8080");
-	private static final String AUTH_BASE_URL = API_BASE_URL + "/api/auth";
-	private static final String PROPERTIES_BASE_URL = API_BASE_URL + "/api/properties";
 	private static final String CSRF_COOKIE_NAME = "XSRF-TOKEN";
 	private static final String CSRF_HEADER_NAME = "X-XSRF-TOKEN";
 
@@ -32,11 +29,18 @@ final class BackendApiClient {
 			.cookieHandler(cookieManager)
 			.connectTimeout(Duration.ofSeconds(15))
 			.build();
+	private final String authBaseUrl;
+	private final String propertiesBaseUrl;
+
+	BackendApiClient(SeleniumSettings settings) {
+		this.authBaseUrl = settings.apiBaseUrl() + "/api/auth";
+		this.propertiesBaseUrl = settings.apiBaseUrl() + "/api/properties";
+	}
 
 	void loginAsAdmin(SeleniumSettings settings) throws IOException, InterruptedException {
 		ensureCsrfCookie();
 
-		HttpRequest request = HttpRequest.newBuilder(URI.create(AUTH_BASE_URL + "/login"))
+		HttpRequest request = HttpRequest.newBuilder(URI.create(authBaseUrl + "/login"))
 				.header("Content-Type", "application/json")
 				.header(CSRF_HEADER_NAME, csrfToken())
 				.POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(Map.of(
@@ -75,7 +79,7 @@ final class BackendApiClient {
 		payload.put("featured", false);
 		payload.put("status", "ACTIVE");
 
-		HttpRequest request = HttpRequest.newBuilder(URI.create(PROPERTIES_BASE_URL))
+		HttpRequest request = HttpRequest.newBuilder(URI.create(propertiesBaseUrl))
 				.header("Content-Type", "application/json")
 				.header(CSRF_HEADER_NAME, csrfToken())
 				.POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
@@ -92,8 +96,24 @@ final class BackendApiClient {
 				propertyPath(body));
 	}
 
+	void deletePropertyIfPresent(long propertyId) throws IOException, InterruptedException {
+		ensureCsrfCookie();
+
+		HttpRequest request = HttpRequest.newBuilder(URI.create(propertiesBaseUrl + "/" + propertyId))
+				.header(CSRF_HEADER_NAME, csrfToken())
+				.DELETE()
+				.build();
+
+		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+		if (response.statusCode() == 404) {
+			return;
+		}
+
+		assertSuccessful(response, "property deletion");
+	}
+
 	private void ensureCsrfCookie() throws IOException, InterruptedException {
-		HttpRequest request = HttpRequest.newBuilder(URI.create(AUTH_BASE_URL + "/csrf"))
+		HttpRequest request = HttpRequest.newBuilder(URI.create(authBaseUrl + "/csrf"))
 				.GET()
 				.build();
 

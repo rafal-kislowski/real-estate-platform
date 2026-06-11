@@ -35,6 +35,8 @@ import com.rafalkislowski.realestateplatform.backend.property.PropertyTransactio
 import com.rafalkislowski.realestateplatform.backend.property.PropertyType;
 import com.rafalkislowski.realestateplatform.backend.property.PropertyService;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PagedResponse;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyLocationSuggestionResponse;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyLocationSuggestionType;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyResponse;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertySearchCriteria;
 import org.mockito.ArgumentMatchers;
@@ -102,6 +104,21 @@ class PropertyControllerTest {
 		assertThat(criteria.getLocation()).isEqualTo("Bialystok");
 		assertThat(criteria.getPriceMin()).isEqualByComparingTo("500000");
 		assertThat(criteria.getRooms()).isEqualTo(3);
+	}
+
+	@Test
+	void shouldReturnLocationSuggestions() throws Exception {
+		when(propertyService.findLocationSuggestions("bia", 6)).thenReturn(List.of(
+				new PropertyLocationSuggestionResponse("Bia\u0142ystok", PropertyLocationSuggestionType.CITY, "Podlaskie, Poland"),
+				new PropertyLocationSuggestionResponse("Bia\u0142o\u0142\u0119ka", PropertyLocationSuggestionType.REGION, "Warsaw, Poland")));
+
+		mockMvc.perform(get("/api/properties/location-suggestions")
+						.param("q", "bia")
+						.param("limit", "6"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].value").value("Bia\u0142ystok"))
+				.andExpect(jsonPath("$[0].type").value("CITY"))
+				.andExpect(jsonPath("$[0].context").value("Podlaskie, Poland"));
 	}
 
 	@Test
@@ -182,12 +199,16 @@ class PropertyControllerTest {
 				"agent@example.com",
 				"+48 500 600 700",
 				null,
+				null,
+				null,
 				"Senior Property Advisor",
 				title,
 				"Warsaw",
 				"Poland",
 				"Podlaskie",
 				"ul. Lipowa 12",
+				new BigDecimal("52.229770"),
+				new BigDecimal("21.011780"),
 				new BigDecimal("650000.00"),
 				new BigDecimal("57.25"),
 				3,

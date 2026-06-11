@@ -28,6 +28,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.rafalkislowski.realestateplatform.backend.auth.AppUserPrincipal;
 import com.rafalkislowski.realestateplatform.backend.exception.ResourceNotFoundException;
 import com.rafalkislowski.realestateplatform.backend.property.dto.CreatePropertyRequest;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyLocationSource;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyLocationSuggestionType;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertySearchCriteria;
 import com.rafalkislowski.realestateplatform.backend.property.dto.UpdatePropertyRequest;
 import com.rafalkislowski.realestateplatform.backend.user.AppUser;
@@ -57,6 +59,8 @@ class PropertyServiceTest {
 				"Anna",
 				"Agent",
 				"+48 500 600 700",
+				"+48 500 600 701",
+				"https://www.linkedin.com/in/anna-agent",
 				null,
 				"Senior Property Advisor",
 				UserRole.AGENT,
@@ -121,6 +125,21 @@ class PropertyServiceTest {
 	}
 
 	@Test
+	void shouldReturnDiacriticAwareLocationSuggestions() {
+		when(propertyRepository.findDistinctLocationSources()).thenReturn(List.of(
+				new PropertyLocationSource("Białystok", "Podlaskie", "ul. Lipowa 12", "Poland"),
+				new PropertyLocationSource("Warsaw", "Białołęka", "ul. Mehoffera 8", "Poland"),
+				new PropertyLocationSource("Gdansk", "Pomorskie", "ul. Dluga 7", "Poland")));
+
+		var result = propertyService.findLocationSuggestions("bial", 5);
+
+		assertThat(result).extracting((suggestion) -> suggestion.value())
+				.containsExactly("Białystok", "Białołęka");
+		assertThat(result).extracting((suggestion) -> suggestion.type())
+				.containsExactly(PropertyLocationSuggestionType.CITY, PropertyLocationSuggestionType.REGION);
+	}
+
+	@Test
 	void shouldCreateProperty() {
 		CreatePropertyRequest request = new CreatePropertyRequest(
 				"Modern loft",
@@ -128,6 +147,8 @@ class PropertyServiceTest {
 				"Poland",
 				"Malopolskie",
 				"ul. Starowislna 10",
+				new BigDecimal("50.061947"),
+				new BigDecimal("19.936856"),
 				new BigDecimal("720000.00"),
 				new BigDecimal("68.50"),
 				4,
@@ -163,10 +184,14 @@ class PropertyServiceTest {
 		assertThat(result.ownerName()).isEqualTo("Anna Agent");
 		assertThat(result.ownerEmail()).isEqualTo("agent@example.com");
 		assertThat(result.ownerPhoneNumber()).isEqualTo("+48 500 600 700");
+		assertThat(result.ownerWhatsAppNumber()).isEqualTo("+48 500 600 701");
+		assertThat(result.ownerLinkedInUrl()).isEqualTo("https://www.linkedin.com/in/anna-agent");
 		assertThat(result.ownerAvatarUrl()).isNull();
 		assertThat(result.ownerPosition()).isEqualTo("Senior Property Advisor");
 		assertThat(result.title()).isEqualTo("Modern loft");
 		assertThat(result.country()).isEqualTo("Poland");
+		assertThat(result.latitude()).isEqualByComparingTo("50.061947");
+		assertThat(result.longitude()).isEqualByComparingTo("19.936856");
 		assertThat(result.rooms()).isEqualTo(4);
 		assertThat(result.buildYear()).isEqualTo(2019);
 		assertThat(result.floorCategory()).isEqualTo(PropertyFloorCategory.STANDARD);
@@ -195,6 +220,8 @@ class PropertyServiceTest {
 				"Poland",
 				"Pomorskie",
 				"ul. Dluga 14",
+				new BigDecimal("54.352025"),
+				new BigDecimal("18.646638"),
 				new BigDecimal("810000.00"),
 				new BigDecimal("74.25"),
 				5,
@@ -220,6 +247,8 @@ class PropertyServiceTest {
 		assertThat(result.title()).isEqualTo("Updated title");
 		assertThat(result.city()).isEqualTo("Gdansk");
 		assertThat(result.street()).isEqualTo("ul. Dluga 14");
+		assertThat(result.latitude()).isEqualByComparingTo("54.352025");
+		assertThat(result.longitude()).isEqualByComparingTo("18.646638");
 		assertThat(result.imageUrl()).isEqualTo("https://images.example.com/gdansk.jpg");
 		assertThat(result.buildYear()).isEqualTo(2014);
 		assertThat(result.imageUrls()).containsExactly(
@@ -258,6 +287,8 @@ class PropertyServiceTest {
 		property.setCountry("Poland");
 		property.setRegion("Mazowieckie");
 		property.setStreet("ul. Marszalkowska 1");
+		property.setLatitude(new BigDecimal("52.229770"));
+		property.setLongitude(new BigDecimal("21.011780"));
 		property.setPrice(new BigDecimal("650000.00"));
 		property.setArea(new BigDecimal("57.25"));
 		property.setRooms(3);
@@ -306,6 +337,8 @@ class PropertyServiceTest {
 		owner.setFirstName(agentPrincipal.firstName());
 		owner.setLastName(agentPrincipal.lastName());
 		owner.setPhoneNumber("+48 500 600 700");
+		owner.setWhatsAppNumber(agentPrincipal.whatsAppNumber());
+		owner.setLinkedInUrl(agentPrincipal.linkedInUrl());
 		owner.setAvatarUrl(agentPrincipal.avatarUrl());
 		owner.setPosition(agentPrincipal.position());
 		owner.setRole(agentPrincipal.role());

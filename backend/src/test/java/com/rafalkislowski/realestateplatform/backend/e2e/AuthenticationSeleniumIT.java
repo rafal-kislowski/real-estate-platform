@@ -22,6 +22,9 @@ class AuthenticationSeleniumIT extends BaseSeleniumIT {
 	@Test
 	void registeredUserDoesNotSeeManagementLinks() {
 		TestDataFactory.RegisteredUser user = TestDataFactory.newUser();
+		TestDatabaseCleaner databaseCleaner = new TestDatabaseCleaner(settings);
+
+		registerCleanup(() -> databaseCleaner.deleteUserByEmail(user.email()));
 
 		registerPage.open();
 		registerPage.register(user);

@@ -8,13 +8,14 @@ class PropertyLifecycleSeleniumIT extends BaseSeleniumIT {
 
 	@Test
 	void adminCanEditFindAndDeletePropertySeededThroughApi() throws Exception {
-		BackendApiClient apiClient = new BackendApiClient();
+		BackendApiClient apiClient = new BackendApiClient(settings);
 		TestDataFactory.PropertyDraft seededPropertyDraft = TestDataFactory.newPropertyDraft();
 		BackendApiClient.CreatedProperty seededProperty;
 		String updatedTitle = seededPropertyDraft.title() + " Updated";
 
 		apiClient.loginAsAdmin(settings);
 		seededProperty = apiClient.createProperty(seededPropertyDraft);
+		registerCleanup(() -> apiClient.deletePropertyIfPresent(seededProperty.id()));
 
 		loginPage.open();
 		loginPage.signInAsAdmin();
