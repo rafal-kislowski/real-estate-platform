@@ -99,6 +99,8 @@ public class AuthService {
 				principal.firstName(),
 				principal.lastName(),
 				principal.phoneNumber(),
+				principal.whatsAppNumber(),
+				principal.linkedInUrl(),
 				principal.avatarUrl(),
 				principal.position(),
 				principal.displayName(),
@@ -116,7 +118,9 @@ public class AuthService {
 		user.setFirstName(request.firstName().trim());
 		user.setLastName(request.lastName().trim());
 		user.setPhoneNumber(normalizePhoneNumber(request.phoneNumber()));
+		user.setWhatsAppNumber(normalizePhoneNumber(request.whatsAppNumber()));
 		user.setPosition(normalizePosition(request.position()));
+		user.setLinkedInUrl(normalizeUrl(request.linkedInUrl()));
 		user.setAvatarUrl(normalizeAvatarUrl(request.avatarUrl()));
 
 		AppUser savedUser = appUserRepository.save(user);
@@ -182,12 +186,16 @@ public class AuthService {
 	}
 
 	private String normalizeAvatarUrl(String avatarUrl) {
-		if (avatarUrl == null) {
+		return normalizeUrl(avatarUrl);
+	}
+
+	private String normalizeUrl(String url) {
+		if (url == null) {
 			return null;
 		}
 
-		String normalizedAvatarUrl = avatarUrl.trim();
-		return normalizedAvatarUrl.isEmpty() ? null : normalizedAvatarUrl;
+		String normalizedUrl = url.trim();
+		return normalizedUrl.isEmpty() ? null : normalizedUrl;
 	}
 
 	public record AuthTokens(

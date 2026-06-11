@@ -8,6 +8,8 @@ public record CurrentUserResponse(
 		String firstName,
 		String lastName,
 		String phoneNumber,
+		String whatsAppNumber,
+		String linkedInUrl,
 		String avatarUrl,
 		String position,
 		String displayName,

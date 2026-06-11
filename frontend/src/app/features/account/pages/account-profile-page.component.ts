@@ -32,7 +32,9 @@ export class AccountProfilePageComponent {
     lastName: this.formBuilder.nonNullable.control(this.currentUserSnapshot?.lastName ?? '', [Validators.required, Validators.maxLength(80)]),
     email: this.formBuilder.nonNullable.control({ value: this.currentUserSnapshot?.email ?? '', disabled: true }),
     phoneNumber: this.formBuilder.nonNullable.control(this.currentUserSnapshot?.phoneNumber ?? '', [Validators.maxLength(32)]),
+    whatsAppNumber: this.formBuilder.nonNullable.control(this.currentUserSnapshot?.whatsAppNumber ?? '', [Validators.maxLength(32)]),
     position: this.formBuilder.nonNullable.control(this.currentUserSnapshot?.position ?? '', [Validators.maxLength(120)]),
+    linkedInUrl: this.formBuilder.nonNullable.control(this.currentUserSnapshot?.linkedInUrl ?? '', [Validators.maxLength(500)]),
     avatarUrl: this.formBuilder.nonNullable.control(this.currentUserSnapshot?.avatarUrl ?? '', [Validators.maxLength(500)])
   });
   readonly avatarEditorControl = this.formBuilder.nonNullable.control(this.currentUserSnapshot?.avatarUrl ?? '', [Validators.maxLength(500)]);
@@ -57,7 +59,9 @@ export class AccountProfilePageComponent {
       firstName: this.form.controls.firstName.value,
       lastName: this.form.controls.lastName.value,
       phoneNumber: this.form.controls.phoneNumber.value,
+      whatsAppNumber: this.form.controls.whatsAppNumber.value,
       position: this.form.controls.position.value,
+      linkedInUrl: this.form.controls.linkedInUrl.value,
       avatarUrl: this.form.controls.avatarUrl.value
     }).subscribe({
       next: () => {
@@ -86,7 +90,7 @@ export class AccountProfilePageComponent {
     this.closeAvatarEditor();
   }
 
-  fieldError(fieldName: 'firstName' | 'lastName' | 'phoneNumber' | 'position'): string {
+  fieldError(fieldName: 'firstName' | 'lastName' | 'phoneNumber' | 'whatsAppNumber' | 'position' | 'linkedInUrl'): string {
     const control = this.form.controls[fieldName];
     if (!control.touched || !control.errors) {
       return '';

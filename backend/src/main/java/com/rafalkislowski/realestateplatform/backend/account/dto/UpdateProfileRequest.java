@@ -16,8 +16,15 @@ public record UpdateProfileRequest(
 				regexp = "^[0-9+()\\-\\s]*$",
 				message = "Phone number contains unsupported characters")
 		String phoneNumber,
+		@Size(max = 32, message = "WhatsApp number must be at most 32 characters")
+		@Pattern(
+				regexp = "^[0-9+()\\-\\s]*$",
+				message = "WhatsApp number contains unsupported characters")
+		String whatsAppNumber,
 		@Size(max = 120, message = "Position must be at most 120 characters")
 		String position,
+		@Size(max = 500, message = "LinkedIn URL must be at most 500 characters")
+		String linkedInUrl,
 		@Size(max = 500, message = "Avatar URL must be at most 500 characters")
 		String avatarUrl) {
 }

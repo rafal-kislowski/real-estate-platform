@@ -11,7 +11,9 @@ export interface UpdateProfilePayload {
   firstName: string;
   lastName: string;
   phoneNumber: string;
+  whatsAppNumber: string;
   position: string;
+  linkedInUrl: string;
   avatarUrl: string;
 }
 

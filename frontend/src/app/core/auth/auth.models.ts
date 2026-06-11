@@ -6,6 +6,8 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   phoneNumber: string | null;
+  whatsAppNumber: string | null;
+  linkedInUrl: string | null;
   avatarUrl: string | null;
   position: string | null;
   displayName: string;

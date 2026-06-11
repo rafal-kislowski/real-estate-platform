@@ -43,6 +43,12 @@ public class AppUser {
 	@Column(length = 32)
 	private String phoneNumber;
 
+	@Column(length = 32)
+	private String whatsAppNumber;
+
+	@Column(length = 500)
+	private String linkedInUrl;
+
 	@Column(length = 500)
 	private String avatarUrl;
 

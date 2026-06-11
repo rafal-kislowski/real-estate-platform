@@ -2,16 +2,16 @@
   <div class="auth-page__panel">
     <div class="auth-page__hero">
       <p class="ui-eyebrow">Account access</p>
-      <h1>Create a secure profile for the platform.</h1>
+      <h1>Create your account.</h1>
       <p>
-        New accounts are created as standard users. Administrator access and agent permissions are assigned later from the admin side.
+        Set up your profile to save activity, manage your account, and continue where you left off.
       </p>
     </div>
 
     <form class="auth-card ui-card" [formGroup]="form" (ngSubmit)="submit()" data-testid="register-form">
       <div class="auth-card__header">
         <h2>Create account</h2>
-        <p>Your account will start with standard user permissions.</p>
+        <p>Complete the form below to get started.</p>
       </div>
 
       @if (errorMessage) {
@@ -21,7 +21,7 @@
       <div class="auth-card__grid">
         <label class="auth-card__field">
           <span>First name</span>
-          <input type="text" formControlName="firstName" placeholder="Anna" data-testid="register-first-name-input" />
+          <input type="text" formControlName="firstName" placeholder="John" data-testid="register-first-name-input" />
           @if (fieldError('firstName')) {
             <small>{{ fieldError('firstName') }}</small>
           }
@@ -29,7 +29,7 @@
 
         <label class="auth-card__field">
           <span>Last name</span>
-          <input type="text" formControlName="lastName" placeholder="Kowalska" data-testid="register-last-name-input" />
+          <input type="text" formControlName="lastName" placeholder="Doe" data-testid="register-last-name-input" />
           @if (fieldError('lastName')) {
             <small>{{ fieldError('lastName') }}</small>
           }
