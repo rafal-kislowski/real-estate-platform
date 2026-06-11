@@ -54,6 +54,12 @@ public class Property {
 	@Column(length = 160)
 	private String street;
 
+	@Column(precision = 9, scale = 6)
+	private BigDecimal latitude;
+
+	@Column(precision = 9, scale = 6)
+	private BigDecimal longitude;
+
 	@Column(nullable = false, precision = 12, scale = 2)
 	private BigDecimal price;
 

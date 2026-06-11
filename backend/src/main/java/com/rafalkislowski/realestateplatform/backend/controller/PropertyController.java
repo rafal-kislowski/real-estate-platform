@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -22,6 +23,7 @@ import com.rafalkislowski.realestateplatform.backend.auth.AppUserPrincipal;
 import com.rafalkislowski.realestateplatform.backend.property.PropertyService;
 import com.rafalkislowski.realestateplatform.backend.property.dto.CreatePropertyRequest;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PagedResponse;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyLocationSuggestionResponse;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyResponse;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertySearchCriteria;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyStatusCountResponse;
@@ -42,6 +44,13 @@ public class PropertyController {
 			@PageableDefault(size = 12, sort = "updatedAt", direction = Direction.DESC) Pageable pageable,
 			@ModelAttribute PropertySearchCriteria searchCriteria) {
 		return propertyService.findAll(pageable, searchCriteria);
+	}
+
+	@GetMapping("/location-suggestions")
+	java.util.List<PropertyLocationSuggestionResponse> findLocationSuggestions(
+			@RequestParam(name = "q", required = false) String query,
+			@RequestParam(name = "limit", defaultValue = "8") int limit) {
+		return propertyService.findLocationSuggestions(query, limit);
 	}
 
 	@GetMapping("/{id}")

@@ -2,6 +2,7 @@ import { CommonModule, DOCUMENT, Location } from '@angular/common';
 import { Component, DestroyRef, ElementRef, HostListener, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import EmblaCarousel, { type EmblaCarouselType, type EmblaOptionsType } from 'embla-carousel';
 import { forkJoin } from 'rxjs';
@@ -33,6 +34,7 @@ type PropertyStatusRibbon = {
 
 const DETAIL_SIDEBAR_SECTION_SIZE = 4;
 const DETAIL_SIDEBAR_FETCH_SIZE = 8;
+const DETAIL_MAP_DELTA = 0.01;
 
 @Component({
   selector: 'app-property-detail-page',
@@ -45,6 +47,7 @@ export class PropertyDetailPageComponent {
   private readonly document = inject(DOCUMENT);
   private readonly location = inject(Location);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -55,8 +58,13 @@ export class PropertyDetailPageComponent {
   private lightboxEmbla?: EmblaCarouselType;
   private mainViewport?: HTMLDivElement;
   private lightboxViewport?: HTMLDivElement;
+  private detailHeroCardElement?: HTMLElement;
+  private detailAgentCardElement?: HTMLElement;
   private initTimer?: ReturnType<typeof setTimeout>;
   private lightboxInitTimer?: ReturnType<typeof setTimeout>;
+  private topPanelHeightSyncTimer?: ReturnType<typeof setTimeout>;
+  private shareActionResetTimer?: ReturnType<typeof setTimeout>;
+  private topPanelResizeObserver?: ResizeObserver;
   private readonly mainOptions: EmblaOptionsType = {
     align: 'start',
     loop: true
@@ -68,6 +76,7 @@ export class PropertyDetailPageComponent {
   readonly floorCategoryLabels = PROPERTY_FLOOR_CATEGORY_LABELS;
   readonly plotPurposeLabels = PROPERTY_PLOT_PURPOSE_LABELS;
   readonly buildPropertyPath = buildPropertyPath;
+  readonly contactDockClipPathId = 'detailContactDockSquircleClip';
 
   property?: Property;
   descriptionBlocks: DescriptionBlock[] = [];
@@ -80,6 +89,9 @@ export class PropertyDetailPageComponent {
   isFeatureActionPending = false;
   featuredSidebarProperties: Property[] = [];
   newestSidebarProperties: Property[] = [];
+  locationMapEmbedUrl: SafeResourceUrl | null = null;
+  locationMapExternalUrl: string | null = null;
+  shareActionLabel = 'Share offer';
   readonly inquiryForm = this.formBuilder.group({
     fullName: this.formBuilder.nonNullable.control(''),
     phoneNumber: this.formBuilder.nonNullable.control(''),
@@ -99,6 +111,20 @@ export class PropertyDetailPageComponent {
     this.scheduleLightboxCarouselInit();
   }
 
+  @ViewChild('detailHeroCard')
+  set detailHeroCardRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.detailHeroCardElement = ref?.nativeElement;
+    this.observeTopPanelHeight();
+    this.scheduleTopPanelHeightSync();
+  }
+
+  @ViewChild('detailAgentCard')
+  set detailAgentCardRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.detailAgentCardElement = ref?.nativeElement;
+    this.observeTopPanelHeight();
+    this.scheduleTopPanelHeightSync();
+  }
+
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.initTimer) {
@@ -107,6 +133,14 @@ export class PropertyDetailPageComponent {
       if (this.lightboxInitTimer) {
         clearTimeout(this.lightboxInitTimer);
       }
+      if (this.topPanelHeightSyncTimer) {
+        clearTimeout(this.topPanelHeightSyncTimer);
+      }
+      if (this.shareActionResetTimer) {
+        clearTimeout(this.shareActionResetTimer);
+      }
+      this.topPanelResizeObserver?.disconnect();
+      this.resetTopPanelHeight();
       this.toggleDocumentScroll(false);
       this.destroyCarousels();
     });
@@ -127,6 +161,8 @@ export class PropertyDetailPageComponent {
           this.descriptionBlocks = [];
           this.featuredSidebarProperties = [];
           this.newestSidebarProperties = [];
+          this.locationMapEmbedUrl = null;
+          this.locationMapExternalUrl = null;
           this.errorMessage = 'Could not load property details.';
           this.isLoading = false;
           return;
@@ -248,6 +284,10 @@ export class PropertyDetailPageComponent {
     return value && value.trim() ? value : '-';
   }
 
+  hasCoordinates(property: Property): boolean {
+    return property.latitude !== null && property.longitude !== null;
+  }
+
   buildYearLabelFor(property: Property): string {
     return property.buildYear !== null ? String(property.buildYear) : '-';
   }
@@ -259,6 +299,49 @@ export class PropertyDetailPageComponent {
     }
 
     void this.router.navigate(['/properties']);
+  }
+
+  async shareProperty(): Promise<void> {
+    if (!this.property) {
+      return;
+    }
+
+    const shareUrl = this.currentPropertyUrl();
+    const shareData = {
+      title: this.property.title,
+      text: `${this.property.title} • ${this.locationLabelFor(this.property)}`,
+      url: shareUrl
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+      }
+
+      return;
+    }
+
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        this.setShareActionLabel('Link copied');
+        return;
+      } catch {
+        // Fall back to a browser prompt when clipboard access is unavailable.
+      }
+    }
+
+    window.prompt('Copy this property link:', shareUrl);
+    this.setShareActionLabel('Link ready');
+  }
+
+  printProperty(): void {
+    this.closeActionsMenu();
+    window.print();
   }
 
   overviewItemCount(property: Property): number {
@@ -355,16 +438,20 @@ export class PropertyDetailPageComponent {
     return property.ownerName?.trim() || 'Platform team';
   }
 
-  ownerEmail(property: Property): string {
-    return property.ownerEmail?.trim() || '-';
+  ownerPosition(property: Property): string {
+    return property.ownerPosition?.trim() || 'Listing Agent';
   }
 
   ownerPhoneNumber(property: Property): string {
     return property.ownerPhoneNumber?.trim() || '-';
   }
 
-  ownerPosition(property: Property): string {
-    return property.ownerPosition?.trim() || 'Listing Agent';
+  ownerEmail(property: Property): string {
+    return property.ownerEmail?.trim() || '-';
+  }
+
+  ownerWhatsAppNumber(property: Property): string {
+    return property.ownerWhatsAppNumber?.trim() || '-';
   }
 
   ownerAvatarUrl(property: Property): string {
@@ -375,14 +462,42 @@ export class PropertyDetailPageComponent {
     return !!this.ownerAvatarUrl(property);
   }
 
+  ownerPhoneHref(property: Property): string | null {
+    const phoneNumber = property.ownerPhoneNumber?.trim();
+    return phoneNumber ? `tel:${phoneNumber.replace(/\s+/g, '')}` : null;
+  }
+
   ownerEmailHref(property: Property): string | null {
     const email = property.ownerEmail?.trim();
     return email ? `mailto:${email}` : null;
   }
 
-  ownerPhoneHref(property: Property): string | null {
-    const phoneNumber = property.ownerPhoneNumber?.trim();
-    return phoneNumber ? `tel:${phoneNumber.replace(/\s+/g, '')}` : null;
+  ownerWhatsAppHref(property: Property): string | null {
+    const whatsAppNumber = property.ownerWhatsAppNumber?.trim();
+    if (!whatsAppNumber) {
+      return null;
+    }
+
+    const normalizedPhoneNumber = whatsAppNumber.replace(/[^\d+]/g, '').replace(/^\+/, '');
+    return normalizedPhoneNumber ? `https://wa.me/${normalizedPhoneNumber}` : null;
+  }
+
+  ownerLinkedInHref(property: Property): string | null {
+    const linkedInUrl = property.ownerLinkedInUrl?.trim();
+    if (!linkedInUrl) {
+      return null;
+    }
+
+    return /^https?:\/\//i.test(linkedInUrl) ? linkedInUrl : `https://${linkedInUrl}`;
+  }
+
+  hasContactDockItems(property: Property): boolean {
+    return !!(
+      this.ownerPhoneHref(property) ||
+      this.ownerWhatsAppHref(property) ||
+      this.ownerEmailHref(property) ||
+      this.ownerLinkedInHref(property)
+    );
   }
 
   ownerInitials(property: Property): string {
@@ -456,6 +571,8 @@ export class PropertyDetailPageComponent {
       .subscribe({
         next: (property) => {
           this.property = property;
+          this.locationMapEmbedUrl = this.buildLocationMapEmbedUrl(property);
+          this.locationMapExternalUrl = this.buildLocationMapExternalUrl(property);
           this.isFeatureActionPending = false;
           this.loadSidebarListings(property.id);
         },
@@ -506,6 +623,11 @@ export class PropertyDetailPageComponent {
     }
   }
 
+  @HostListener('window:resize')
+  handleWindowResize(): void {
+    this.scheduleTopPanelHeightSync();
+  }
+
   private loadProperty(id: number, currentSlug: string | null): void {
     this.isLoading = true;
     this.errorMessage = '';
@@ -518,11 +640,14 @@ export class PropertyDetailPageComponent {
         next: (property) => {
           this.property = property;
           this.descriptionBlocks = this.parseDescription(property.description);
+          this.locationMapEmbedUrl = this.buildLocationMapEmbedUrl(property);
+          this.locationMapExternalUrl = this.buildLocationMapExternalUrl(property);
           this.prefillInquiryForm(property);
           this.loadSidebarListings(property.id);
           this.currentImageIndex = 0;
           this.isLoading = false;
           this.scheduleCarouselInit();
+          this.scheduleTopPanelHeightSync();
 
           const canonicalSlug = buildPropertyPath(property)[1];
           if (currentSlug !== canonicalSlug) {
@@ -530,6 +655,8 @@ export class PropertyDetailPageComponent {
           }
         },
         error: () => {
+          this.locationMapEmbedUrl = null;
+          this.locationMapExternalUrl = null;
           this.errorMessage = 'Could not load property details.';
           this.isLoading = false;
         }
@@ -592,6 +719,60 @@ export class PropertyDetailPageComponent {
     }
 
     this.initTimer = setTimeout(() => this.initCarousels());
+  }
+
+  private observeTopPanelHeight(): void {
+    if (typeof ResizeObserver === 'undefined' || !this.detailHeroCardElement) {
+      return;
+    }
+
+    this.topPanelResizeObserver?.disconnect();
+    this.topPanelResizeObserver = new ResizeObserver(() => this.syncTopPanelHeight());
+    this.topPanelResizeObserver.observe(this.detailHeroCardElement);
+
+    if (this.detailAgentCardElement) {
+      this.topPanelResizeObserver.observe(this.detailAgentCardElement);
+    }
+  }
+
+  private scheduleTopPanelHeightSync(): void {
+    if (this.topPanelHeightSyncTimer) {
+      clearTimeout(this.topPanelHeightSyncTimer);
+    }
+
+    this.topPanelHeightSyncTimer = setTimeout(() => this.syncTopPanelHeight());
+  }
+
+  private syncTopPanelHeight(): void {
+    if (!this.detailAgentCardElement || !this.detailHeroCardElement) {
+      return;
+    }
+
+    if (window.innerWidth <= 1100) {
+      this.resetTopPanelHeight();
+      return;
+    }
+
+    this.detailHeroCardElement.style.removeProperty('height');
+    this.detailAgentCardElement.style.removeProperty('height');
+
+    const heroHeight = Math.ceil(this.detailHeroCardElement.getBoundingClientRect().height);
+    const agentContentHeight = Math.ceil(this.detailAgentCardElement.scrollHeight);
+    const targetHeight = Math.max(heroHeight, agentContentHeight);
+
+    if (targetHeight <= 0) {
+      return;
+    }
+
+    const targetHeightValue = `${targetHeight}px`;
+    this.detailHeroCardElement.style.height = targetHeightValue;
+    this.detailAgentCardElement.style.height = targetHeightValue;
+  }
+
+  private resetTopPanelHeight(): void {
+    this.detailHeroCardElement?.style.removeProperty('height');
+    this.detailAgentCardElement?.style.removeProperty('height');
+    this.detailAgentCardElement?.style.removeProperty('min-height');
   }
 
   private initCarousels(): void {
@@ -750,6 +931,8 @@ export class PropertyDetailPageComponent {
       country: nextProperty.country,
       region: nextProperty.region ?? '',
       street: nextProperty.street ?? '',
+      latitude: nextProperty.latitude,
+      longitude: nextProperty.longitude,
       price: nextProperty.price,
       area: nextProperty.area,
       rooms: nextProperty.rooms,
@@ -770,5 +953,53 @@ export class PropertyDetailPageComponent {
       featured: nextProperty.featured,
       status: nextProperty.status
     };
+  }
+
+  private buildLocationMapEmbedUrl(property: Property): SafeResourceUrl | null {
+    if (!this.hasCoordinates(property)) {
+      return null;
+    }
+
+    const latitude = property.latitude ?? 0;
+    const longitude = property.longitude ?? 0;
+    const bbox = [
+      longitude - DETAIL_MAP_DELTA,
+      latitude - DETAIL_MAP_DELTA,
+      longitude + DETAIL_MAP_DELTA,
+      latitude + DETAIL_MAP_DELTA
+    ]
+      .map((value) => value.toFixed(6))
+      .join('%2C');
+    const marker = `${latitude.toFixed(6)}%2C${longitude.toFixed(6)}`;
+
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
+      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${marker}`
+    );
+  }
+
+  private buildLocationMapExternalUrl(property: Property): string | null {
+    if (!this.hasCoordinates(property)) {
+      return null;
+    }
+
+    const latitude = property.latitude ?? 0;
+    const longitude = property.longitude ?? 0;
+    return `https://www.google.com/maps/search/?api=1&query=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+  }
+
+  private currentPropertyUrl(): string {
+    return window.location.href;
+  }
+
+  private setShareActionLabel(label: string): void {
+    this.shareActionLabel = label;
+
+    if (this.shareActionResetTimer) {
+      clearTimeout(this.shareActionResetTimer);
+    }
+
+    this.shareActionResetTimer = setTimeout(() => {
+      this.shareActionLabel = 'Share offer';
+    }, 2200);
   }
 }

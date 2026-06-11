@@ -28,6 +28,8 @@ export interface Property {
   ownerName: string | null;
   ownerEmail: string | null;
   ownerPhoneNumber: string | null;
+  ownerWhatsAppNumber: string | null;
+  ownerLinkedInUrl: string | null;
   ownerAvatarUrl: string | null;
   ownerPosition: string | null;
   title: string;
@@ -35,6 +37,8 @@ export interface Property {
   country: string;
   region: string | null;
   street: string | null;
+  latitude: number | null;
+  longitude: number | null;
   price: number;
   area: number;
   rooms: number | null;
@@ -64,6 +68,8 @@ export interface PropertyFormPayload {
   country: string;
   region: string;
   street: string;
+  latitude: number | null;
+  longitude: number | null;
   price: number;
   area: number;
   rooms: number | null;

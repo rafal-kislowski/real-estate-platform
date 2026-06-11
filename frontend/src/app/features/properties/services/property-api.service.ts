@@ -1,7 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 
+import { PropertyLocationSuggestion } from '../models/property-location-suggestion.model';
 import { Property, PropertyFormPayload } from '../models/property.model';
 import { PagedResponse, PropertyListQuery, PropertySortOption } from '../models/property-pagination.model';
 
@@ -36,6 +37,19 @@ export class PropertyApiService {
     return this.http.get<PagedResponse<Property>>(this.baseUrl, {
       params: this.buildSidebarParams(limit)
     }).pipe(map((response) => response.items));
+  }
+
+  getLocationSuggestions(query: string, limit = 8): Observable<PropertyLocationSuggestion[]> {
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) {
+      return of([]);
+    }
+
+    return this.http.get<PropertyLocationSuggestion[]>(`${this.baseUrl}/location-suggestions`, {
+      params: new HttpParams()
+        .set('q', trimmedQuery)
+        .set('limit', String(Math.max(limit, 1)))
+    });
   }
 
   createProperty(payload: PropertyFormPayload): Observable<Property> {

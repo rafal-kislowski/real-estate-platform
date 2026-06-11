@@ -14,11 +14,38 @@
 } @else if (property) {
   <section class="detail-page" data-testid="property-detail-page">
     <section class="detail-shell">
-      <button type="button" class="detail-back-link" (click)="goBack()" data-testid="property-detail-back-button">Back</button>
+      <div class="detail-toolbar">
+        <button type="button" class="detail-back-link" (click)="goBack()" data-testid="property-detail-back-button">
+          <app-lucide-icon name="chevron-left" />
+          <span>Back</span>
+        </button>
+
+        <div class="detail-toolbar__actions">
+          <button
+            type="button"
+            class="detail-toolbar__action detail-toolbar__action--icon"
+            (click)="shareProperty()"
+            [attr.aria-label]="shareActionLabel"
+            [attr.title]="shareActionLabel"
+          >
+            <app-lucide-icon name="share-2" />
+          </button>
+
+          <button
+            type="button"
+            class="detail-toolbar__action detail-toolbar__action--icon"
+            (click)="printProperty()"
+            aria-label="Print offer"
+            title="Print offer"
+          >
+            <app-lucide-icon name="printer" />
+          </button>
+        </div>
+      </div>
 
       <div class="detail-top-layout">
         <div class="detail-top-main">
-          <section class="detail-panel detail-hero-card">
+          <section #detailHeroCard class="detail-panel detail-hero-card">
             <div class="detail-gallery">
               @if (hasGalleryImages(property) && isFeatured(property)) {
                 <div class="detail-gallery__featured-ribbon" aria-label="Featured property">
@@ -161,8 +188,8 @@
         </div>
 
         <aside class="detail-top-sidebar">
-          <section class="detail-panel detail-agent-card">
-            <h2 class="detail-section__title">Agent Information</h2>
+          <section #detailAgentCard class="detail-panel detail-agent-card">
+            <h2 class="detail-section__title"><app-lucide-icon name="sparkles" />Agent Information</h2>
 
             <div class="detail-agent-card__identity">
               <div class="detail-agent-card__avatar" aria-hidden="true">
@@ -177,42 +204,78 @@
                 <strong>{{ ownerDisplayName(property) }}</strong>
                 <span>{{ ownerPosition(property) }}</span>
               </div>
-            </div>
+              @if (hasContactDockItems(property)) {
+                <svg width="0" height="0" class="contact-dock__clip" aria-hidden="true" focusable="false">
+                  <defs>
+                    <clipPath [attr.id]="contactDockClipPathId" clipPathUnits="objectBoundingBox">
+                      <path d="M 0,0.5 C 0,0 0,0 0.5,0 S 1,0 1,0.5 1,1 0.5,1 0,1 0,0.5"></path>
+                    </clipPath>
+                  </defs>
+                </svg>
 
-            <div class="detail-agent-card__details">
-              <div class="detail-agent-card__contact-stack" aria-label="Agent contact options">
-                <a class="detail-agent-card__contact-row detail-agent-card__contact-row--phone" [attr.href]="ownerPhoneHref(property)">
-                  <span class="detail-agent-card__contact-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
-                      <path d="M13 2a9 9 0 0 1 9 9"></path>
-                      <path d="M13 6a5 5 0 0 1 5 5"></path>
-                      <path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"></path>
-                    </svg>
-                  </span>
-                  <span class="detail-agent-card__contact-copy">
-                    <strong>Call</strong>
-                    <span>{{ ownerPhoneNumber(property) }}</span>
-                  </span>
-                </a>
+                <div class="contact-dock" aria-label="Contact options">
+                  <div class="contact-dock__list">
+                    @if (ownerPhoneHref(property); as phoneHref) {
+                      <a
+                        [attr.href]="phoneHref"
+                        class="contact-dock__item contact-dock__item--phone"
+                        [attr.aria-label]="'Call agent at ' + ownerPhoneNumber(property)"
+                        [attr.title]="ownerPhoneNumber(property)"
+                      >
+                        <svg viewBox="0 0 24 24" class="contact-dock__icon" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.07 21 3 13.93 3 5c0-.55.45-1 1-1h3.49c.55 0 1 .45 1 1 0 1.24.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.19 2.2z"></path>
+                        </svg>
+                      </a>
+                    }
 
-                <a class="detail-agent-card__contact-row detail-agent-card__contact-row--email" [attr.href]="ownerEmailHref(property)">
-                  <span class="detail-agent-card__contact-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
-                      <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"></path>
-                      <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                    </svg>
-                  </span>
-                  <span class="detail-agent-card__contact-copy">
-                    <strong>Email</strong>
-                    <span>{{ ownerEmail(property) }}</span>
-                  </span>
-                </a>
-              </div>
+                    @if (ownerWhatsAppHref(property); as whatsAppHref) {
+                      <a
+                        [attr.href]="whatsAppHref"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="contact-dock__item contact-dock__item--whatsapp"
+                        [attr.aria-label]="'Contact agent on WhatsApp at ' + ownerWhatsAppNumber(property)"
+                        [attr.title]="ownerWhatsAppNumber(property)"
+                      >
+                        <svg viewBox="0 0 24 24" class="contact-dock__icon" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M20.52 3.48A11.86 11.86 0 0 0 12.07 0C5.53 0 .19 5.34.19 11.88c0 2.09.55 4.12 1.58 5.91L0 24l6.37-1.67a11.86 11.86 0 0 0 5.7 1.45h.01c6.54 0 11.88-5.34 11.88-11.88 0-3.17-1.23-6.15-3.44-8.42zm-8.45 18.3h-.01a9.9 9.9 0 0 1-5.05-1.39l-.36-.21-3.78.99 1.01-3.69-.23-.38a9.9 9.9 0 0 1-1.51-5.22c0-5.47 4.46-9.93 9.94-9.93 2.65 0 5.14 1.03 7.01 2.91a9.86 9.86 0 0 1 2.91 7.01c0 5.48-4.46 9.94-9.93 9.94zm5.45-7.4c-.3-.15-1.77-.87-2.05-.97-.27-.1-.47-.15-.67.15-.19.3-.77.97-.94 1.17-.17.2-.35.22-.65.08-.3-.15-1.28-.47-2.43-1.51-.9-.8-1.51-1.79-1.69-2.09-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.48-.5-.67-.51h-.57c-.2 0-.52.08-.79.38-.27.3-1.04 1.01-1.04 2.47 0 1.45 1.07 2.86 1.22 3.06.15.2 2.1 3.2 5.08 4.49.71.31 1.27.49 1.7.63.72.23 1.38.2 1.9.12.58-.09 1.77-.72 2.02-1.42.25-.69.25-1.28.17-1.41-.07-.12-.27-.2-.57-.35z"></path>
+                        </svg>
+                      </a>
+                    }
+
+                    @if (ownerEmailHref(property); as emailHref) {
+                      <a
+                        [attr.href]="emailHref"
+                        class="contact-dock__item contact-dock__item--email"
+                        [attr.aria-label]="'Email agent at ' + ownerEmail(property)"
+                        [attr.title]="ownerEmail(property)"
+                      >
+                        <svg viewBox="0 0 24 24" class="contact-dock__icon" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4.01L12 13 4 8.01V6l8 5 8-5v2.01z"></path>
+                        </svg>
+                      </a>
+                    }
+
+                    @if (ownerLinkedInHref(property); as linkedInHref) {
+                      <a
+                        [attr.href]="linkedInHref"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="contact-dock__item contact-dock__item--linkedin"
+                        aria-label="Open agent LinkedIn profile"
+                        title="LinkedIn"
+                      >
+                        <svg viewBox="0 0 24 24" class="contact-dock__icon" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"></path>
+                        </svg>
+                      </a>
+                    }
+                  </div>
+                </div>
+              }
             </div>
 
             <form class="detail-agent-card__form" [formGroup]="inquiryForm">
-              <h3 class="detail-section__title">Contact form</h3>
-
               <div class="detail-agent-card__fields">
                 <input type="text" formControlName="fullName" placeholder="Full Name" />
                 <input type="text" formControlName="phoneNumber" placeholder="Phone Number" />
@@ -228,7 +291,7 @@
 
       <div class="detail-main">
         <section class="detail-panel detail-panel--overview">
-          <h2 class="detail-section__title">Quick overview</h2>
+          <h2 class="detail-section__title"><app-lucide-icon name="sparkles" />Quick overview</h2>
           <div class="detail-overview-row" [style.--overview-columns]="overviewGridTemplate(property)">
             <article class="detail-overview-item">
               <app-lucide-icon name="hash" />
@@ -301,12 +364,9 @@
           </div>
         </section>
 
-        <div
-          class="detail-content-layout"
-          [class.detail-content-layout--single]="!featuredSidebarProperties.length && !newestSidebarProperties.length"
-        >
+        <div class="detail-content-layout">
           <section class="detail-panel detail-panel--content detail-section--description">
-            <h2 class="detail-section__title">Description</h2>
+            <h2 class="detail-section__title"><app-lucide-icon name="sparkles" />Description</h2>
             <div class="detail-section__description">
               @for (block of descriptionBlocks; track $index) {
                 @if (block.type === 'paragraph') {
@@ -335,92 +395,135 @@
             </div>
           </section>
 
-          @if (featuredSidebarProperties.length || newestSidebarProperties.length) {
-            <aside class="detail-sidebar">
-              @if (featuredSidebarProperties.length) {
-                <section class="detail-panel detail-sidebar-section">
-                  <div class="detail-sidebar-section__header">
-                    <h2 class="detail-section__title">Featured listings</h2>
-                  </div>
+          <aside class="detail-sidebar">
+            <section class="detail-panel detail-sidebar-section detail-sidebar-section--location">
+              <div class="detail-sidebar-section__header">
+                <h2 class="detail-section__title"><app-lucide-icon name="sparkles" />Location</h2>
+              </div>
 
-                  <div class="detail-sidebar-list">
-                    @for (sidebarProperty of featuredSidebarProperties; track sidebarProperty.id) {
-                      <a class="detail-sidebar-card" [routerLink]="buildPropertyPath(sidebarProperty)">
-                        <div class="detail-sidebar-card__media">
-                          @if (sidebarProperty.imageUrl || sidebarProperty.imageUrls.length) {
-                            <img [src]="galleryImageUrlsFor(sidebarProperty)[0]" [alt]="sidebarProperty.title" />
-                          } @else {
-                            <div class="detail-sidebar-card__media-empty">No image</div>
-                          }
-                        </div>
-
-                        <div class="detail-sidebar-card__body">
-                          <strong>{{ sidebarProperty.title }}</strong>
-                          <div class="detail-sidebar-card__meta">
-                            <span class="detail-sidebar-card__location">{{ sidebarLocationLabelFor(sidebarProperty) }}</span>
-                            <span class="detail-sidebar-card__price">{{ sidebarPriceLabelFor(sidebarProperty) }}</span>
-                          </div>
-                        </div>
-                      </a>
-                    }
-                  </div>
-                </section>
+              @if (locationMapEmbedUrl) {
+                <div class="detail-location-map">
+                  <iframe
+                    [src]="locationMapEmbedUrl"
+                    loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"
+                    title="Property location map"
+                  ></iframe>
+                </div>
+              } @else {
+                <div class="detail-location-map detail-location-map--empty">
+                  <app-lucide-icon name="map-pin" />
+                  <strong>Map preview unavailable</strong>
+                  <span>Add latitude and longitude to display an interactive location preview for this listing.</span>
+                </div>
               }
 
-              @if (newestSidebarProperties.length) {
-                <section class="detail-panel detail-sidebar-section">
-                  <div class="detail-sidebar-section__header">
-                    <h2 class="detail-section__title">Newest listings</h2>
-                  </div>
+              <div class="detail-facts detail-facts--address detail-facts--sidebar">
+                <article>
+                  <span>Country</span>
+                  <strong>{{ detailValue(property.country) }}</strong>
+                </article>
+                <article>
+                  <span>City</span>
+                  <strong>{{ detailValue(property.city) }}</strong>
+                </article>
+                <article>
+                  <span>Region</span>
+                  <strong>{{ detailValue(property.region) }}</strong>
+                </article>
+                <article>
+                  <span>Street</span>
+                  <strong>{{ detailValue(property.street) }}</strong>
+                </article>
+              </div>
 
-                  <div class="detail-sidebar-list">
-                    @for (sidebarProperty of newestSidebarProperties; track sidebarProperty.id) {
-                      <a class="detail-sidebar-card" [routerLink]="buildPropertyPath(sidebarProperty)">
-                        <div class="detail-sidebar-card__media">
-                          @if (sidebarProperty.imageUrl || sidebarProperty.imageUrls.length) {
-                            <img [src]="galleryImageUrlsFor(sidebarProperty)[0]" [alt]="sidebarProperty.title" />
-                          } @else {
-                            <div class="detail-sidebar-card__media-empty">No image</div>
-                          }
-                        </div>
-
-                        <div class="detail-sidebar-card__body">
-                          <strong>{{ sidebarProperty.title }}</strong>
-                          <div class="detail-sidebar-card__meta">
-                            <span class="detail-sidebar-card__location">{{ sidebarLocationLabelFor(sidebarProperty) }}</span>
-                            <span class="detail-sidebar-card__price">{{ sidebarPriceLabelFor(sidebarProperty) }}</span>
-                          </div>
-                        </div>
-                      </a>
-                    }
-                  </div>
-                </section>
+              @if (locationMapExternalUrl) {
+                <div class="detail-location-footer">
+                  <a
+                    class="ui-btn ui-btn--primary detail-location-footer__link"
+                    [href]="locationMapExternalUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open in Google Maps
+                  </a>
+                </div>
               }
-            </aside>
-          }
+            </section>
+
+            @if (featuredSidebarProperties.length) {
+              <section class="detail-panel detail-sidebar-section">
+                <div class="detail-sidebar-section__header">
+                  <h2 class="detail-section__title"><app-lucide-icon name="sparkles" />Featured listings</h2>
+                </div>
+
+                <div class="detail-sidebar-list">
+                  @for (sidebarProperty of featuredSidebarProperties; track sidebarProperty.id) {
+                    <a class="detail-sidebar-card" [routerLink]="buildPropertyPath(sidebarProperty)">
+                      <div class="detail-sidebar-card__media">
+                        @if (sidebarProperty.imageUrl || sidebarProperty.imageUrls.length) {
+                          <img [src]="galleryImageUrlsFor(sidebarProperty)[0]" [alt]="sidebarProperty.title" />
+                        } @else {
+                          <div class="detail-sidebar-card__media-empty">No image</div>
+                        }
+                      </div>
+
+                      <div class="detail-sidebar-card__body">
+                        <strong>{{ sidebarProperty.title }}</strong>
+                        <div class="detail-sidebar-card__meta">
+                          <span class="detail-sidebar-card__location">
+                            <app-lucide-icon name="map-pin" />
+                            <span>{{ sidebarLocationLabelFor(sidebarProperty) }}</span>
+                          </span>
+                          <span class="detail-sidebar-card__price">{{ sidebarPriceLabelFor(sidebarProperty) }}</span>
+                        </div>
+                      </div>
+                    </a>
+                    @if (!$last) {
+                      <div class="detail-sidebar-divider" aria-hidden="true"></div>
+                    }
+                  }
+                </div>
+              </section>
+            }
+
+            @if (newestSidebarProperties.length) {
+              <section class="detail-panel detail-sidebar-section">
+                <div class="detail-sidebar-section__header">
+                  <h2 class="detail-section__title"><app-lucide-icon name="sparkles" />Newest listings</h2>
+                </div>
+
+                <div class="detail-sidebar-list">
+                  @for (sidebarProperty of newestSidebarProperties; track sidebarProperty.id) {
+                    <a class="detail-sidebar-card" [routerLink]="buildPropertyPath(sidebarProperty)">
+                      <div class="detail-sidebar-card__media">
+                        @if (sidebarProperty.imageUrl || sidebarProperty.imageUrls.length) {
+                          <img [src]="galleryImageUrlsFor(sidebarProperty)[0]" [alt]="sidebarProperty.title" />
+                        } @else {
+                          <div class="detail-sidebar-card__media-empty">No image</div>
+                        }
+                      </div>
+
+                      <div class="detail-sidebar-card__body">
+                        <strong>{{ sidebarProperty.title }}</strong>
+                        <div class="detail-sidebar-card__meta">
+                          <span class="detail-sidebar-card__location">
+                            <app-lucide-icon name="map-pin" />
+                            <span>{{ sidebarLocationLabelFor(sidebarProperty) }}</span>
+                          </span>
+                          <span class="detail-sidebar-card__price">{{ sidebarPriceLabelFor(sidebarProperty) }}</span>
+                        </div>
+                      </div>
+                    </a>
+                    @if (!$last) {
+                      <div class="detail-sidebar-divider" aria-hidden="true"></div>
+                    }
+                  }
+                </div>
+              </section>
+            }
+          </aside>
         </div>
-
-        <section class="detail-panel detail-panel--content">
-          <h2 class="detail-section__title">Address</h2>
-          <div class="detail-facts detail-facts--address">
-            <article>
-              <span>Country</span>
-              <strong>{{ detailValue(property.country) }}</strong>
-            </article>
-            <article>
-              <span>City</span>
-              <strong>{{ detailValue(property.city) }}</strong>
-            </article>
-            <article>
-              <span>Region</span>
-              <strong>{{ detailValue(property.region) }}</strong>
-            </article>
-            <article>
-              <span>Street</span>
-              <strong>{{ detailValue(property.street) }}</strong>
-            </article>
-          </div>
-        </section>
       </div>
     </section>
   </section>

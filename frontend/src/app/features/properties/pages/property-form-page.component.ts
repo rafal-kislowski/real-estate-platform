@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, HostListener, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormArray, FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, FormControl, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import type { PropertyType } from '../models/property-taxonomy';
 import { UiSelectComponent, type UiSelectOption } from '../../../shared/components/ui-select.component';
 
@@ -54,6 +54,17 @@ function enumSelectOptions<T extends string>(
   }));
 }
 
+function coordinatesPairValidator(): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const latitude = control.get('latitude')?.value;
+    const longitude = control.get('longitude')?.value;
+    const hasLatitude = latitude !== null && latitude !== '';
+    const hasLongitude = longitude !== null && longitude !== '';
+
+    return hasLatitude === hasLongitude ? null : { coordinatePair: true };
+  };
+}
+
 @Component({
   selector: 'app-property-form-page',
   standalone: true,
@@ -102,6 +113,8 @@ export class PropertyFormPageComponent {
     city: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(80)]),
     region: this.formBuilder.nonNullable.control('', [Validators.maxLength(120)]),
     street: this.formBuilder.nonNullable.control('', [Validators.maxLength(160)]),
+    latitude: this.formBuilder.control<number | null>(null, [Validators.min(-90), Validators.max(90)]),
+    longitude: this.formBuilder.control<number | null>(null, [Validators.min(-180), Validators.max(180)]),
     price: this.formBuilder.nonNullable.control(0, [Validators.required, Validators.min(1)]),
     area: this.formBuilder.nonNullable.control(0, [Validators.required, Validators.min(1)]),
     rooms: this.formBuilder.control<number | null>(1, [Validators.required, Validators.min(1)]),
@@ -120,6 +133,8 @@ export class PropertyFormPageComponent {
     transactionType: this.formBuilder.nonNullable.control('SALE' as PropertyTransactionType, [Validators.required]),
     featured: this.formBuilder.nonNullable.control(false),
     status: this.formBuilder.nonNullable.control('ACTIVE' as PropertyStatus, [Validators.required])
+  }, {
+    validators: [coordinatesPairValidator()]
   });
 
   isSaving = false;
@@ -360,6 +375,10 @@ export class PropertyFormPageComponent {
     }
 
     if (!control.touched || !control.errors) {
+      if ((fieldName === 'latitude' || fieldName === 'longitude') && this.hasCoordinatePairError()) {
+        return 'Provide both latitude and longitude to enable the map.';
+      }
+
       return '';
     }
 
@@ -376,12 +395,28 @@ export class PropertyFormPageComponent {
         return 'Build year is too low.';
       }
 
+      if (fieldName === 'latitude') {
+        return 'Latitude must be between -90 and 90.';
+      }
+
+      if (fieldName === 'longitude') {
+        return 'Longitude must be between -180 and 180.';
+      }
+
       return 'Value must be greater than 0.';
     }
 
     if (control.errors['max']) {
       if (fieldName === 'buildYear') {
         return 'Build year is too high.';
+      }
+
+      if (fieldName === 'latitude') {
+        return 'Latitude must be between -90 and 90.';
+      }
+
+      if (fieldName === 'longitude') {
+        return 'Longitude must be between -180 and 180.';
       }
 
       return 'Value is too high.';
@@ -475,6 +510,8 @@ export class PropertyFormPageComponent {
       city: this.form.controls.city.value,
       region: this.form.controls.region.value,
       street: this.form.controls.street.value,
+      latitude: this.form.controls.latitude.value,
+      longitude: this.form.controls.longitude.value,
       price: this.form.controls.price.value,
       area: this.form.controls.area.value,
       rooms: this.form.controls.rooms.value,
@@ -532,6 +569,8 @@ export class PropertyFormPageComponent {
             city: property.city,
             region: property.region ?? '',
             street: property.street ?? '',
+            latitude: property.latitude ?? null,
+            longitude: property.longitude ?? null,
             price: property.price,
             area: property.area,
             rooms: property.rooms ?? null,
@@ -653,6 +692,13 @@ export class PropertyFormPageComponent {
 
   private getImageControl(index: number): FormControl<string> {
     return this.imageUrlsArray.at(index) as FormControl<string>;
+  }
+
+  private hasCoordinatePairError(): boolean {
+    return !!this.form.errors?.['coordinatePair'] && (
+      this.form.controls.latitude.touched ||
+      this.form.controls.longitude.touched
+    );
   }
 
   private setImageLoadError(control: FormControl<string>): void {

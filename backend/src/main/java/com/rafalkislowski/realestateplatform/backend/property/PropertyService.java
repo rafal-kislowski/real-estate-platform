@@ -1,10 +1,14 @@
 package com.rafalkislowski.realestateplatform.backend.property;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.data.domain.PageRequest;
@@ -19,6 +23,9 @@ import com.rafalkislowski.realestateplatform.backend.auth.AppUserPrincipal;
 import com.rafalkislowski.realestateplatform.backend.exception.ResourceNotFoundException;
 import com.rafalkislowski.realestateplatform.backend.property.dto.CreatePropertyRequest;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PagedResponse;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyLocationSource;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyLocationSuggestionResponse;
+import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyLocationSuggestionType;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyResponse;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertySearchCriteria;
 import com.rafalkislowski.realestateplatform.backend.property.dto.PropertyStatusCountResponse;
@@ -35,6 +42,7 @@ public class PropertyService {
 
 	private static final int DEFAULT_PAGE_SIZE = 9;
 	private static final int MAX_PAGE_SIZE = 36;
+	private static final int MAX_LOCATION_SUGGESTION_LIMIT = 12;
 	private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "updatedAt");
 	private static final String STATUS_PRIORITY_SORT_KEY = "statusPriority";
 
@@ -52,6 +60,31 @@ public class PropertyService {
 	@Transactional(readOnly = true)
 	public PropertyResponse findById(Long id) {
 		return toResponse(getProperty(id));
+	}
+
+	@Transactional(readOnly = true)
+	public List<PropertyLocationSuggestionResponse> findLocationSuggestions(String query, int limit) {
+		String normalizedQuery = normalizeForSearch(query);
+		if (normalizedQuery == null) {
+			return List.of();
+		}
+
+		int resolvedLimit = Math.max(1, Math.min(limit, MAX_LOCATION_SUGGESTION_LIMIT));
+		Map<String, LocationSuggestionCandidate> candidatesByKey = new LinkedHashMap<>();
+
+		for (PropertyLocationSource source : propertyRepository.findDistinctLocationSources()) {
+			collectLocationSuggestion(candidatesByKey, source.city(), PropertyLocationSuggestionType.CITY, joinLocationParts(source.region(), source.country()));
+			collectLocationSuggestion(candidatesByKey, source.region(), PropertyLocationSuggestionType.REGION, joinLocationParts(source.city(), source.country()));
+			collectLocationSuggestion(candidatesByKey, source.street(), PropertyLocationSuggestionType.STREET, joinLocationParts(source.city(), source.region(), source.country()));
+			collectLocationSuggestion(candidatesByKey, source.country(), PropertyLocationSuggestionType.COUNTRY, null);
+		}
+
+		return candidatesByKey.values().stream()
+				.filter((candidate) -> candidate.normalizedValue().contains(normalizedQuery))
+				.sorted(locationSuggestionComparator(normalizedQuery))
+				.limit(resolvedLimit)
+				.map((candidate) -> new PropertyLocationSuggestionResponse(candidate.value(), candidate.type(), candidate.context()))
+				.toList();
 	}
 
 	@Transactional(readOnly = true)
@@ -92,7 +125,7 @@ public class PropertyService {
 	public PropertyResponse create(CreatePropertyRequest request, AppUserPrincipal principal) {
 		Property property = new Property();
 		property.setOwner(getOwner(principal.id()));
-		apply(property, request.title(), request.city(), request.country(), request.region(), request.street(),
+		apply(property, request.title(), request.city(), request.country(), request.region(), request.street(), request.latitude(), request.longitude(),
 				request.price(), request.area(), request.rooms(), request.bathrooms(),
 				request.plotPurpose(), request.plotWidth(), request.plotLength(),
 				request.buildYear(), request.floorCategory(), request.floorNumber(), request.totalFloors(),
@@ -103,7 +136,7 @@ public class PropertyService {
 	public PropertyResponse update(Long id, UpdatePropertyRequest request, AppUserPrincipal principal) {
 		Property property = getProperty(id);
 		assertCanManage(property, principal);
-		apply(property, request.title(), request.city(), request.country(), request.region(), request.street(),
+		apply(property, request.title(), request.city(), request.country(), request.region(), request.street(), request.latitude(), request.longitude(),
 				request.price(), request.area(), request.rooms(), request.bathrooms(),
 				request.plotPurpose(), request.plotWidth(), request.plotLength(),
 				request.buildYear(), request.floorCategory(), request.floorNumber(), request.totalFloors(),
@@ -137,12 +170,13 @@ public class PropertyService {
 		}
 	}
 
-	private void apply(Property property, String title, String city, String country, String region, String street,
+	private void apply(Property property, String title, String city, String country, String region, String street, BigDecimal latitude, BigDecimal longitude,
 			BigDecimal price, BigDecimal area, Integer rooms, Integer bathrooms, PropertyPlotPurpose plotPurpose, BigDecimal plotWidth, BigDecimal plotLength,
 			Integer buildYear, PropertyFloorCategory floorCategory, Integer floorNumber,
 			Integer totalFloors, String description, String imageUrl, List<String> imageUrls, PropertyType propertyType,
 			PropertyMarketType marketType, PropertyTransactionType transactionType, boolean featured, PropertyStatus status) {
 		validatePropertyDetails(propertyType, rooms, bathrooms, plotPurpose, plotWidth, plotLength, buildYear, floorCategory, floorNumber, totalFloors);
+		validateCoordinates(latitude, longitude);
 		List<String> normalizedImageUrls = normalizeImageUrls(imageUrls, imageUrl);
 
 		property.setTitle(title.trim());
@@ -150,6 +184,8 @@ public class PropertyService {
 		property.setCountry(country.trim());
 		property.setRegion(normalizeOptionalText(region));
 		property.setStreet(normalizeOptionalText(street));
+		property.setLatitude(latitude);
+		property.setLongitude(longitude);
 		property.setPrice(price);
 		property.setArea(area);
 		property.setRooms(propertyType == PropertyType.PLOT ? null : rooms);
@@ -281,6 +317,24 @@ public class PropertyService {
 		return propertyType == PropertyType.APARTMENT || propertyType == PropertyType.COMMERCIAL;
 	}
 
+	private void validateCoordinates(BigDecimal latitude, BigDecimal longitude) {
+		if (latitude == null && longitude == null) {
+			return;
+		}
+
+		if (latitude == null || longitude == null) {
+			throw new IllegalArgumentException("Latitude and longitude must be provided together");
+		}
+
+		if (latitude.compareTo(BigDecimal.valueOf(-90)) < 0 || latitude.compareTo(BigDecimal.valueOf(90)) > 0) {
+			throw new IllegalArgumentException("Latitude must be between -90 and 90");
+		}
+
+		if (longitude.compareTo(BigDecimal.valueOf(-180)) < 0 || longitude.compareTo(BigDecimal.valueOf(180)) > 0) {
+			throw new IllegalArgumentException("Longitude must be between -180 and 180");
+		}
+	}
+
 	private Sort resolveSort(Pageable pageable) {
 		return pageable.getSort().isSorted() ? pageable.getSort() : DEFAULT_SORT;
 	}
@@ -297,6 +351,78 @@ public class PropertyService {
 
 	private boolean usesCustomStatusPriority(Sort sort) {
 		return sort.stream().anyMatch((order) -> STATUS_PRIORITY_SORT_KEY.equals(order.getProperty()));
+	}
+
+	private void collectLocationSuggestion(
+			Map<String, LocationSuggestionCandidate> candidatesByKey,
+			String value,
+			PropertyLocationSuggestionType type,
+			String context) {
+		String normalizedValue = normalizeForSearch(value);
+		if (normalizedValue == null) {
+			return;
+		}
+
+		String normalizedContext = normalizeOptionalText(context);
+		String key = type.name() + ":" + normalizedValue;
+		LocationSuggestionCandidate nextCandidate = new LocationSuggestionCandidate(normalizeOptionalText(value), type, normalizedContext, normalizedValue);
+
+		candidatesByKey.merge(
+				key,
+				nextCandidate,
+				(current, incoming) -> shouldPreferIncomingCandidate(current, incoming) ? incoming : current);
+	}
+
+	private boolean shouldPreferIncomingCandidate(LocationSuggestionCandidate current, LocationSuggestionCandidate incoming) {
+		if (current.context() == null) {
+			return incoming.context() != null;
+		}
+
+		if (incoming.context() == null) {
+			return false;
+		}
+
+		return incoming.context().length() > current.context().length();
+	}
+
+	private Comparator<LocationSuggestionCandidate> locationSuggestionComparator(String normalizedQuery) {
+		return Comparator
+				.comparingInt((LocationSuggestionCandidate candidate) -> matchRank(candidate.normalizedValue(), normalizedQuery))
+				.thenComparingInt((candidate) -> typeRank(candidate.type()))
+				.thenComparingInt((candidate) -> candidate.value().length())
+				.thenComparing((candidate) -> candidate.normalizedValue(), String.CASE_INSENSITIVE_ORDER);
+	}
+
+	private int matchRank(String normalizedValue, String normalizedQuery) {
+		if (normalizedValue.equals(normalizedQuery)) {
+			return 0;
+		}
+
+		if (normalizedValue.startsWith(normalizedQuery)) {
+			return 1;
+		}
+
+		return Arrays.stream(normalizedValue.split("\\s+"))
+				.anyMatch((part) -> part.startsWith(normalizedQuery)) ? 2 : 3;
+	}
+
+	private int typeRank(PropertyLocationSuggestionType type) {
+		return switch (type) {
+			case CITY -> 0;
+			case REGION -> 1;
+			case COUNTRY -> 2;
+			case STREET -> 3;
+		};
+	}
+
+	private String joinLocationParts(String... values) {
+		List<String> parts = Arrays.stream(values)
+				.map(this::normalizeOptionalText)
+				.filter(java.util.Objects::nonNull)
+				.distinct()
+				.toList();
+
+		return parts.isEmpty() ? null : String.join(", ", parts);
 	}
 
 	private PropertySearchCriteria clearStatusFilters(PropertySearchCriteria searchCriteria) {
@@ -326,6 +452,8 @@ public class PropertyService {
 				property.getOwner() != null ? property.getOwner().getDisplayName() : null,
 				property.getOwner() != null ? property.getOwner().getEmail() : null,
 				property.getOwner() != null ? property.getOwner().getPhoneNumber() : null,
+				property.getOwner() != null ? property.getOwner().getWhatsAppNumber() : null,
+				property.getOwner() != null ? property.getOwner().getLinkedInUrl() : null,
 				property.getOwner() != null ? property.getOwner().getAvatarUrl() : null,
 				property.getOwner() != null ? property.getOwner().getPosition() : null,
 				property.getTitle(),
@@ -333,6 +461,8 @@ public class PropertyService {
 				property.getCountry(),
 				property.getRegion(),
 				property.getStreet(),
+				property.getLatitude(),
+				property.getLongitude(),
 				property.getPrice(),
 				property.getArea(),
 				property.getRooms(),
@@ -354,5 +484,28 @@ public class PropertyService {
 				property.getStatus() == null ? PropertyStatus.ACTIVE : property.getStatus(),
 				property.getCreatedAt(),
 				property.getUpdatedAt());
+	}
+
+	private String normalizeForSearch(String value) {
+		String normalizedValue = normalizeOptionalText(value);
+		if (normalizedValue == null) {
+			return null;
+		}
+
+		String diacriticReadyValue = normalizedValue
+				.replace('\u0141', 'L')
+				.replace('\u0142', 'l');
+
+		String asciiValue = Normalizer.normalize(diacriticReadyValue, Normalizer.Form.NFD)
+				.replaceAll("\\p{M}+", "");
+		String collapsedWhitespace = asciiValue.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+		return collapsedWhitespace.isEmpty() ? null : collapsedWhitespace;
+	}
+
+	private record LocationSuggestionCandidate(
+			String value,
+			PropertyLocationSuggestionType type,
+			String context,
+			String normalizedValue) {
 	}
 }

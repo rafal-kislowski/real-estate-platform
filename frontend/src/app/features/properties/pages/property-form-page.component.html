@@ -124,6 +124,24 @@
             }
           </label>
         </div>
+
+        <div class="property-form__row">
+          <label>
+            <span>Latitude</span>
+            <input type="number" formControlName="latitude" step="0.000001" min="-90" max="90" data-testid="property-latitude-input" />
+            @if (fieldError('latitude')) {
+              <small>{{ fieldError('latitude') }}</small>
+            }
+          </label>
+
+          <label>
+            <span>Longitude</span>
+            <input type="number" formControlName="longitude" step="0.000001" min="-180" max="180" data-testid="property-longitude-input" />
+            @if (fieldError('longitude')) {
+              <small>{{ fieldError('longitude') }}</small>
+            }
+          </label>
+        </div>
       </section>
 
       <section class="form-section">

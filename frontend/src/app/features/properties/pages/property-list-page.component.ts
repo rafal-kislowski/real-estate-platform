@@ -70,6 +70,11 @@ type ActiveFilterChip = {
   id: ActiveFilterChipId;
   label: string;
 };
+type ManageActionsPanelPosition = {
+  top: number | null;
+  bottom: number | null;
+  right: number;
+};
 type BreadcrumbItem = {
   label: string;
   link?: string[];
@@ -85,6 +90,10 @@ const DESKTOP_FILTERS_MIN_WIDTH = 1080;
 const VIEW_MODE_STORAGE_KEY = 'property-list-view-mode';
 const RESULTS_SCROLL_OFFSET = 24;
 const PLATFORM_BREADCRUMB_LABEL = 'RealEstatePlatform';
+const MANAGE_ACTIONS_PANEL_GAP = 8;
+const MANAGE_ACTIONS_PANEL_VIEWPORT_MARGIN = 12;
+const MANAGE_ACTIONS_PANEL_ESTIMATED_HEIGHT = 220;
+const MOBILE_FILTERS_OPEN_BODY_CLASS = 'mobile-filters-open';
 const MANAGE_BULK_ACTION_OPTIONS: ReadonlyArray<UiSelectOption<ManageBulkActionValue>> = [
   { value: '', label: 'Bulk actions' },
   { value: 'featured:true', label: 'Mark as featured' },
@@ -274,6 +283,7 @@ export class PropertyListPageComponent {
   bulkActionValue: ManageBulkActionValue = '';
   activeManageActionsPropertyId: number | null = null;
   activeManageActionsOpenUpward = false;
+  activeManageActionsPanelPosition: ManageActionsPanelPosition | null = null;
   isBulkActionPending = false;
   readonly selectedPropertyIds = new Set<number>();
   readonly pendingStatusPropertyIds = new Set<number>();
@@ -289,6 +299,9 @@ export class PropertyListPageComponent {
   @ViewChild('resultsAnchor')
   private resultsAnchorRef?: ElementRef<HTMLElement>;
 
+  @ViewChild('manageTableShell')
+  private manageTableShellRef?: ElementRef<HTMLElement>;
+
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.cardEmblaInitTimer) {
@@ -296,6 +309,7 @@ export class PropertyListPageComponent {
       }
 
       this.toggleDocumentScroll(false);
+      this.toggleMobileFiltersTopbarVisibility(false);
       this.destroyCardCarousels();
     });
 
@@ -349,6 +363,14 @@ export class PropertyListPageComponent {
 
   get selectedCount(): number {
     return this.selectedPropertyIds.size;
+  }
+
+  get activeManageActionsProperty(): Property | null {
+    if (this.activeManageActionsPropertyId === null) {
+      return null;
+    }
+
+    return this.properties.find((property) => property.id === this.activeManageActionsPropertyId) ?? null;
   }
 
   get hasSelectedProperties(): boolean {
@@ -455,7 +477,7 @@ export class PropertyListPageComponent {
     const items: BreadcrumbItem[] = [
       {
         label: PLATFORM_BREADCRUMB_LABEL,
-        link: ['/properties']
+        link: ['/']
       }
     ];
 
@@ -780,11 +802,13 @@ export class PropertyListPageComponent {
   openMobileFilters(): void {
     this.isMobileFiltersOpen = true;
     this.toggleDocumentScroll(true);
+    this.toggleMobileFiltersTopbarVisibility(true);
   }
 
   closeMobileFilters(): void {
     this.isMobileFiltersOpen = false;
     this.toggleDocumentScroll(false);
+    this.toggleMobileFiltersTopbarVisibility(false);
     this.filterForm.patchValue(this.formValueFromFilters(this.currentQuery.filters), { emitEvent: false });
     this.pendingManageStatuses = [...this.currentQuery.filters.statuses];
     this.syncFilterCompatibility();
@@ -796,6 +820,7 @@ export class PropertyListPageComponent {
     if (closeMobileAfterSubmit) {
       this.isMobileFiltersOpen = false;
       this.toggleDocumentScroll(false);
+      this.toggleMobileFiltersTopbarVisibility(false);
     }
 
     this.updateQuery({
@@ -918,18 +943,16 @@ export class PropertyListPageComponent {
 
   toggleManageActions(propertyId: number, event?: MouseEvent): void {
     if (this.activeManageActionsPropertyId === propertyId) {
-      this.activeManageActionsPropertyId = null;
-      this.activeManageActionsOpenUpward = false;
+      this.closeManageActionsMenu();
       return;
     }
 
-    this.activeManageActionsOpenUpward = false;
     this.activeManageActionsPropertyId = propertyId;
+    this.activeManageActionsPanelPosition = this.resolveManageActionsPanelPosition(event?.currentTarget);
   }
 
   handleManageRowAction(action: 'view' | 'edit' | 'delete' | 'feature' | 'unfeature', property: Property): void {
-    this.activeManageActionsPropertyId = null;
-    this.activeManageActionsOpenUpward = false;
+    this.closeManageActionsMenu();
 
     if (action === 'view') {
       void this.router.navigate(this.propertyPath(property));
@@ -1030,10 +1053,16 @@ export class PropertyListPageComponent {
   onWindowResize(): void {
     this.isWideViewport = this.supportsListLayout();
     this.isDesktopFilterLayout = this.supportsDesktopFilters();
+    this.closeManageActionsMenu();
 
     if (this.isDesktopFilterLayout && this.isMobileFiltersOpen) {
       this.closeMobileFilters();
     }
+  }
+
+  @HostListener('window:scroll')
+  onWindowScroll(): void {
+    this.closeManageActionsMenu();
   }
 
   @HostListener('document:click', ['$event'])
@@ -1045,19 +1074,23 @@ export class PropertyListPageComponent {
     }
 
     if (!target.closest('.manage-actions-menu')) {
-      this.activeManageActionsPropertyId = null;
-      this.activeManageActionsOpenUpward = false;
+      this.closeManageActionsMenu();
     }
   }
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
-    this.activeManageActionsPropertyId = null;
-    this.activeManageActionsOpenUpward = false;
+    this.closeManageActionsMenu();
 
     if (this.isMobileFiltersOpen) {
       this.closeMobileFilters();
     }
+  }
+
+  closeManageActionsMenu(): void {
+    this.activeManageActionsPropertyId = null;
+    this.activeManageActionsOpenUpward = false;
+    this.activeManageActionsPanelPosition = null;
   }
 
   private handleQueryParams(queryParams: ParamMap): void {
@@ -1075,6 +1108,35 @@ export class PropertyListPageComponent {
     }
 
     this.fetchProperties(nextQuery);
+  }
+
+  private resolveManageActionsPanelPosition(trigger: EventTarget | null | undefined): ManageActionsPanelPosition | null {
+    const shell = this.manageTableShellRef?.nativeElement;
+
+    if (!(trigger instanceof HTMLElement) || !shell) {
+      this.activeManageActionsOpenUpward = false;
+      return null;
+    }
+
+    const rect = trigger.getBoundingClientRect();
+    const shellRect = shell.getBoundingClientRect();
+    const view = this.document.defaultView;
+    const viewportHeight = view?.innerHeight ?? globalThis.innerHeight;
+    const spaceBelow = viewportHeight - rect.bottom;
+    const shouldOpenUpward = spaceBelow < MANAGE_ACTIONS_PANEL_ESTIMATED_HEIGHT + MANAGE_ACTIONS_PANEL_VIEWPORT_MARGIN;
+
+    this.activeManageActionsOpenUpward = shouldOpenUpward;
+
+    return {
+      top: shouldOpenUpward ? null : rect.bottom - shellRect.top + MANAGE_ACTIONS_PANEL_GAP,
+      bottom: shouldOpenUpward
+        ? Math.max(MANAGE_ACTIONS_PANEL_VIEWPORT_MARGIN, shellRect.bottom - rect.top + MANAGE_ACTIONS_PANEL_GAP)
+        : null,
+      right: Math.max(
+        MANAGE_ACTIONS_PANEL_VIEWPORT_MARGIN,
+        Math.min(shellRect.width - MANAGE_ACTIONS_PANEL_VIEWPORT_MARGIN, shellRect.right - rect.right)
+      )
+    };
   }
 
   private fetchProperties(query: PropertyListQuery): void {
@@ -1783,6 +1845,8 @@ export class PropertyListPageComponent {
       country: nextProperty.country,
       region: nextProperty.region ?? '',
       street: nextProperty.street ?? '',
+      latitude: nextProperty.latitude,
+      longitude: nextProperty.longitude,
       price: nextProperty.price,
       area: nextProperty.area,
       rooms: nextProperty.rooms,
@@ -1891,5 +1955,9 @@ export class PropertyListPageComponent {
 
   private toggleDocumentScroll(shouldLock: boolean): void {
     this.document.body.style.overflow = shouldLock ? 'hidden' : '';
+  }
+
+  private toggleMobileFiltersTopbarVisibility(isHidden: boolean): void {
+    this.document.body.classList.toggle(MOBILE_FILTERS_OPEN_BODY_CLASS, isHidden);
   }
 }

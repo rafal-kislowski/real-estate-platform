@@ -331,7 +331,7 @@
   </section>
 } @else {
   @if (isManageView) {
-    <section class="manage-table-shell">
+    <section class="manage-table-shell" #manageTableShell>
       <div class="manage-table-toolbar">
         <label class="manage-table-toolbar__selection">
           <input
@@ -365,7 +365,7 @@
         }
       </div>
 
-      <div class="manage-table-scroll">
+      <div class="manage-table-scroll" (scroll)="closeManageActionsMenu()">
         <table class="manage-table">
           <thead>
             <tr>
@@ -576,26 +576,6 @@
                       </svg>
                     </button>
 
-                    @if (isManageActionsOpen(property.id) && !isPropertyDeletePending(property.id) && !isPropertyFeaturePending(property.id)) {
-                      <div class="manage-actions-menu__panel">
-                        <button type="button" class="manage-actions-menu__item" (click)="handleManageRowAction('view', property)">View</button>
-                        <button type="button" class="manage-actions-menu__item" (click)="handleManageRowAction('edit', property)">Edit</button>
-                        <button
-                          type="button"
-                          class="manage-actions-menu__item"
-                          (click)="handleManageRowAction(isFeatured(property) ? 'unfeature' : 'feature', property)"
-                        >
-                          {{ isFeatured(property) ? 'Remove featured mark' : 'Mark as featured' }}
-                        </button>
-                        <button
-                          type="button"
-                          class="manage-actions-menu__item manage-actions-menu__item--danger"
-                          (click)="handleManageRowAction('delete', property)"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    }
                   </div>
                 </td>
               </tr>
@@ -603,6 +583,36 @@
           </tbody>
         </table>
       </div>
+
+      @if (activeManageActionsProperty; as activeProperty) {
+        @if (!isPropertyDeletePending(activeProperty.id) && !isPropertyFeaturePending(activeProperty.id)) {
+          <div class="manage-actions-menu manage-actions-menu--portal">
+            <div
+              class="manage-actions-menu__panel manage-actions-menu__panel--portal"
+              [style.top.px]="activeManageActionsPanelPosition?.top"
+              [style.bottom.px]="activeManageActionsPanelPosition?.bottom"
+              [style.right.px]="activeManageActionsPanelPosition?.right"
+            >
+              <button type="button" class="manage-actions-menu__item" (click)="handleManageRowAction('view', activeProperty)">View</button>
+              <button type="button" class="manage-actions-menu__item" (click)="handleManageRowAction('edit', activeProperty)">Edit</button>
+              <button
+                type="button"
+                class="manage-actions-menu__item"
+                (click)="handleManageRowAction(isFeatured(activeProperty) ? 'unfeature' : 'feature', activeProperty)"
+              >
+                {{ isFeatured(activeProperty) ? 'Remove featured mark' : 'Mark as featured' }}
+              </button>
+              <button
+                type="button"
+                class="manage-actions-menu__item manage-actions-menu__item--danger"
+                (click)="handleManageRowAction('delete', activeProperty)"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        }
+      }
     </section>
   } @else {
     <section

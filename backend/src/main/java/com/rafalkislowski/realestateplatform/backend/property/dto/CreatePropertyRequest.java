@@ -9,6 +9,7 @@ import com.rafalkislowski.realestateplatform.backend.property.PropertyPlotPurpos
 import com.rafalkislowski.realestateplatform.backend.property.PropertyStatus;
 import com.rafalkislowski.realestateplatform.backend.property.PropertyTransactionType;
 import com.rafalkislowski.realestateplatform.backend.property.PropertyType;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -28,6 +29,12 @@ public record CreatePropertyRequest(
 		String region,
 		@Size(max = 160, message = "Street must be at most 160 characters")
 		String street,
+		@DecimalMin(value = "-90.0", message = "Latitude must be greater than or equal to -90")
+		@DecimalMax(value = "90.0", message = "Latitude must be less than or equal to 90")
+		BigDecimal latitude,
+		@DecimalMin(value = "-180.0", message = "Longitude must be greater than or equal to -180")
+		@DecimalMax(value = "180.0", message = "Longitude must be less than or equal to 180")
+		BigDecimal longitude,
 		@NotNull(message = "Price is required")
 		@DecimalMin(value = "0.0", inclusive = false, message = "Price must be greater than 0")
 		BigDecimal price,
