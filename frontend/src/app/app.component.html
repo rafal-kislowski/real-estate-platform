@@ -7,7 +7,13 @@
   >
     <div class="topbar__inner">
       <div class="topbar__brand-row">
-        <a class="brand" routerLink="/properties" data-testid="brand-link">{{ title }}</a>
+        <a class="brand" routerLink="/" data-testid="brand-link">
+          <span class="brand__mark" aria-hidden="true">RE</span>
+          <span class="brand__copy">
+            <strong>{{ title }}</strong>
+            <span>Move Smarter</span>
+          </span>
+        </a>
 
         <button
           type="button"
@@ -35,7 +41,10 @@
             (click)="closeMenus()"
             data-testid="nav-listings-link"
           >
-            Listings
+            <span class="nav__link-content">
+              <app-lucide-icon class="nav__link-icon" name="list" />
+              <span>Listings</span>
+            </span>
           </a>
         </div>
         <div class="nav__auth">
@@ -89,30 +98,62 @@
             <div class="profile-panel-mobile">
               <span class="nav__section-label nav__section-label--mobile">Account</span>
 
-              <div class="profile-panel-mobile__summary">
-                <span class="profile-panel-mobile__avatar" aria-hidden="true">
-                  @if (currentUser.avatarUrl) {
-                    <img [src]="currentUser.avatarUrl" alt="Profile photo" />
-                  } @else {
-                    {{ avatarInitials() }}
-                  }
-                </span>
-
-                <div class="profile-panel-mobile__copy">
-                  <strong>{{ currentUser.displayName }}</strong>
-                  <span class="profile-panel-mobile__role-badge">{{ roleLabel(currentUser.role) }}</span>
-                </div>
-              </div>
-
               <div class="profile-panel-mobile__actions">
-                <a class="profile-panel-mobile__item" routerLink="/account/profile" (click)="closeMenus()">Profile</a>
+                <a
+                  class="profile-panel-mobile__item"
+                  routerLink="/account/profile"
+                  routerLinkActive="profile-panel-mobile__item--active"
+                  [routerLinkActiveOptions]="{ exact: true }"
+                  (click)="closeMenus()"
+                >
+                  <span class="profile-panel-mobile__item-content">
+                    <app-lucide-icon class="profile-panel-mobile__item-icon" name="user" />
+                    <span>Profile</span>
+                  </span>
+                </a>
                 @if (authService.canManageListings()) {
-                  <a class="profile-panel-mobile__item" routerLink="/properties/new" (click)="closeMenus()">Create property</a>
-                  <a class="profile-panel-mobile__item" routerLink="/properties/manage" (click)="closeMenus()">My properties</a>
+                  <a
+                    class="profile-panel-mobile__item"
+                    routerLink="/properties/new"
+                    routerLinkActive="profile-panel-mobile__item--active"
+                    [routerLinkActiveOptions]="{ exact: true }"
+                    (click)="closeMenus()"
+                  >
+                    <span class="profile-panel-mobile__item-content">
+                      <app-lucide-icon class="profile-panel-mobile__item-icon" name="house-plus" />
+                      <span>Create property</span>
+                    </span>
+                  </a>
+                  <a
+                    class="profile-panel-mobile__item"
+                    routerLink="/properties/manage"
+                    routerLinkActive="profile-panel-mobile__item--active"
+                    [routerLinkActiveOptions]="{ exact: true }"
+                    (click)="closeMenus()"
+                  >
+                    <span class="profile-panel-mobile__item-content">
+                      <app-lucide-icon class="profile-panel-mobile__item-icon" name="list" />
+                      <span>My properties</span>
+                    </span>
+                  </a>
                 }
-                <a class="profile-panel-mobile__item" routerLink="/account/settings" (click)="closeMenus()">Settings</a>
+                <a
+                  class="profile-panel-mobile__item"
+                  routerLink="/account/settings"
+                  routerLinkActive="profile-panel-mobile__item--active"
+                  [routerLinkActiveOptions]="{ exact: true }"
+                  (click)="closeMenus()"
+                >
+                  <span class="profile-panel-mobile__item-content">
+                    <app-lucide-icon class="profile-panel-mobile__item-icon" name="settings" />
+                    <span>Settings</span>
+                  </span>
+                </a>
                 <button type="button" class="profile-panel-mobile__item profile-panel-mobile__item--danger" (click)="logout()">
-                  Sign out
+                  <span class="profile-panel-mobile__item-content">
+                    <app-lucide-icon class="profile-panel-mobile__item-icon" name="log-out" />
+                    <span>Sign out</span>
+                  </span>
                 </button>
               </div>
             </div>
@@ -125,7 +166,9 @@
     </div>
   </header>
 
-  <main class="page-content">
+  <main class="page-content" [class.page-content--home]="isHomeRoute">
     <router-outlet />
   </main>
+
+  <app-global-footer></app-global-footer>
 </div>

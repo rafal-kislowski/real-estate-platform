@@ -1,0 +1,519 @@
+<section
+  class="hero"
+  aria-labelledby="hero-title"
+  inView
+  (inViewChange)="inView.set($event)"
+  [style.--hero-image]="heroBackgroundImage"
+>
+  <div class="hero__layout">
+    <div class="left_container" [@heroEnter]="inView() ? 'in' : 'out'">
+      <div class="hero__inner">
+        <div class="hero__eyebrow stagger">
+          <span class="hero__marker" aria-hidden="true"></span>
+          <span>Modern real estate platform</span>
+        </div>
+
+        <h1 id="hero-title" class="hero__title stagger">
+          Find your next<br />
+          property with a<br />
+          <em class="accent">cleaner workflow</em>
+        </h1>
+
+        <p class="hero__lead stagger">
+          Browse curated listings, compare essential property facts faster, and manage offers in one responsive
+          experience built for buyers, agents, and teams.
+        </p>
+
+        <div class="hero__actions">
+          <a class="btn btn--primary stagger" routerLink="/properties">
+            <span>Browse listings</span>
+          </a>
+          <a
+            class="btn btn--secondary stagger"
+            [routerLink]="secondaryAction().link"
+            [queryParams]="secondaryAction().queryParams ?? null"
+          >
+            <span>{{ secondaryAction().label }}</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="right_container">
+      <figure class="hero__aside" [@asideEnter]="inView() ? 'in' : 'out'">
+        <div class="hero__aside-inner">
+          <div class="hero__aside-content">
+            <form class="hero-search hero-search--aside" [formGroup]="searchForm" (ngSubmit)="submitHeroSearch()">
+              <div class="hero-search__intro">
+                <p class="hero-search__eyebrow">Quick search</p>
+                <h2 class="hero-search__title">Find the right property faster</h2>
+                <div
+                  class="hero-search__mode-toggle"
+                  [class.hero-search__mode-toggle--sale]="searchForm.controls.transactionType.value === 'SALE'"
+                  [class.hero-search__mode-toggle--rent]="searchForm.controls.transactionType.value === 'RENT'"
+                  role="tablist"
+                  aria-label="Choose transaction type"
+                >
+                  <button
+                    type="button"
+                    class="hero-search__mode"
+                    role="tab"
+                    [class.hero-search__mode--active]="searchForm.controls.transactionType.value === 'SALE'"
+                    [attr.aria-selected]="searchForm.controls.transactionType.value === 'SALE'"
+                    (click)="toggleHeroTransaction('SALE')"
+                  >
+                    Sell
+                  </button>
+                  <button
+                    type="button"
+                    class="hero-search__mode"
+                    role="tab"
+                    [class.hero-search__mode--active]="searchForm.controls.transactionType.value === 'RENT'"
+                    [attr.aria-selected]="searchForm.controls.transactionType.value === 'RENT'"
+                    (click)="toggleHeroTransaction('RENT')"
+                  >
+                    Rent
+                  </button>
+                  <span class="hero-search__mode-pill" aria-hidden="true"></span>
+                </div>
+              </div>
+
+              <div class="hero-search__stack">
+                <div class="hero-search__field">
+                  <app-property-location-autocomplete
+                    formControlName="location"
+                    ariaLabel="Location"
+                    placeholder="City, district or street"
+                  />
+                </div>
+
+                <div class="hero-search__field">
+                  <app-ui-select
+                    formControlName="propertyType"
+                    [options]="propertyTypeOptions"
+                    ariaLabel="Property type"
+                  />
+                </div>
+
+                <div class="hero-search__field">
+                  <app-price-range-select
+                    formControlName="priceRange"
+                    ariaLabel="Maximum budget"
+                    placeholder="Any budget"
+                  />
+                </div>
+              </div>
+
+              <div class="hero-search__actions">
+                <button type="submit" class="ui-btn hero-search__submit">Search listings</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </div>
+
+  <div
+    class="section-wave section-wave--hero"
+    [class.section-wave--to-company]="!featuredProperties().length"
+    aria-hidden="true"
+  >
+    <svg viewBox="0 0 1440 120" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+      <path d="M0,48 C180,22 430,28 620,54 C860,86 1100,92 1440,60 L1440,120 L0,120 Z"></path>
+    </svg>
+  </div>
+</section>
+
+@if (featuredProperties().length) {
+  <section
+    class="featured-properties"
+    aria-labelledby="featured-properties-title"
+    inView
+    (inViewChange)="featuredInView.set($event)"
+    [@featuredSectionEnter]="featuredInView() ? 'in' : 'out'"
+  >
+    <div class="featured-properties__shell">
+      <div class="featured-properties__intro">
+        <p class="featured-properties__eyebrow featured-reveal">Featured property listings</p>
+        <h2 id="featured-properties-title" class="featured-properties__title featured-reveal">Featured real estate listings</h2>
+        <p class="featured-properties__lead featured-reveal">
+          Explore featured property listings, homes for sale, and properties for rent with photos, pricing, and key details.
+          Browse apartments, houses, and investment real estate in one place.
+        </p>
+      </div>
+
+      @if (featuredProperties().length === 1) {
+        @if (featuredProperties()[0]; as property) {
+          <div
+            class="featured-properties__single featured-reveal property-grid"
+            [class.property-grid--list]="isFeaturedSingleListLayout()"
+          >
+            <article class="property-card featured-card" [class.property-card--sale]="isFeaturedPropertySale(property)">
+              @if (property.featured) {
+                <div class="property-card__featured-ribbon" aria-label="Featured property">
+                  <span [attr.data-label]="'Featured'"></span>
+                </div>
+              }
+
+              <div class="property-card__surface">
+                <div class="property-card__media">
+                  @if (featuredPropertyStatusRibbon(property); as statusRibbon) {
+                    <div
+                      class="property-card__status-band"
+                      [class.property-card__status-band--reserved]="statusRibbon.tone === 'reserved'"
+                      [class.property-card__status-band--sold]="statusRibbon.tone === 'sold'"
+                      [class.property-card__status-band--rented]="statusRibbon.tone === 'rented'"
+                      aria-hidden="true"
+                    >
+                      <span>{{ statusRibbon.label }}</span>
+                    </div>
+                  }
+
+                  @if (hasFeaturedPropertyImage(property)) {
+                    <div class="property-card__gallery-shell">
+                      <div #featuredSingleGalleryViewport class="property-card__gallery-viewport">
+                        <div class="property-card__gallery-container">
+                          @for (imageUrl of featuredPropertyImageUrls(property); track imageUrl) {
+                            <a class="property-card__gallery-slide" [routerLink]="featuredPropertyPath(property)" [attr.aria-label]="'Open ' + property.title">
+                              <img [src]="imageUrl" [alt]="property.title" draggable="false" loading="lazy" />
+                            </a>
+                          }
+                        </div>
+                      </div>
+
+                      <div class="property-card__gallery-counter" [attr.aria-label]="'Gallery image ' + featuredSingleGalleryImageLabel(property)">
+                        <app-lucide-icon name="camera" />
+                        <span>{{ featuredSingleGalleryImageLabel(property) }}</span>
+                      </div>
+
+                      @if (hasMultipleFeaturedPropertyImages(property)) {
+                        <button
+                          type="button"
+                          class="property-card__gallery-nav property-card__gallery-nav--prev"
+                          (click)="showPreviousFeaturedSingleImage($event)"
+                          aria-label="Show previous property image"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M14.5 5.5 8 12l6.5 6.5" />
+                          </svg>
+                        </button>
+
+                        <button
+                          type="button"
+                          class="property-card__gallery-nav property-card__gallery-nav--next"
+                          (click)="showNextFeaturedSingleImage($event)"
+                          aria-label="Show next property image"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M9.5 5.5 16 12l-6.5 6.5" />
+                          </svg>
+                        </button>
+                      }
+                    </div>
+                    <div class="property-card__media-overlay"></div>
+                  } @else {
+                    <div class="property-card__media-empty">
+                      <span class="property-card__media-empty-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                          <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                          <circle cx="9" cy="9" r="2"></circle>
+                          <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                        </svg>
+                      </span>
+                      <strong>No images available</strong>
+                      <span>This listing does not include a photo gallery yet.</span>
+                    </div>
+                  }
+
+                  <span class="property-card__city-label">
+                    <app-lucide-icon name="map-pin" />
+                    <span>{{ property.city }}</span>
+                  </span>
+                </div>
+
+                <div class="property-card__body">
+                  @if (isFeaturedSingleListLayout()) {
+                    <div class="property-card__badges">
+                      <span class="property-card__badge">{{ featuredPropertyTypeLabel(property) }}</span>
+                      <span class="property-card__badge property-card__badge--soft">{{ featuredPropertyIntentLabel(property) }}</span>
+                      @if (property.featured) {
+                        <span class="property-card__badge property-card__badge--featured">Featured</span>
+                      }
+                      @if (featuredPropertyStatusRibbon(property); as statusRibbon) {
+                        <span
+                          class="property-card__badge property-card__badge--status"
+                          [class.property-card__badge--reserved]="statusRibbon.tone === 'reserved'"
+                          [class.property-card__badge--sold]="statusRibbon.tone === 'sold'"
+                          [class.property-card__badge--rented]="statusRibbon.tone === 'rented'"
+                        >
+                          {{ statusRibbon.label }}
+                        </span>
+                      }
+                    </div>
+                  }
+
+                  <h2>
+                    <a class="property-card__title-link" [routerLink]="featuredPropertyPath(property)">{{ property.title }}</a>
+                  </h2>
+                  <p class="property-card__description">{{ property.description }}</p>
+
+                  <div class="property-card__features">
+                    @if (property.rooms !== null) {
+                      <div class="property-card__feature">
+                        <app-lucide-icon name="bed-double" />
+                        <span>x {{ property.rooms }}</span>
+                      </div>
+                    }
+                    @if (property.bathrooms !== null) {
+                      <div class="property-card__feature">
+                        <app-lucide-icon name="bath" />
+                        <span>x {{ property.bathrooms }}</span>
+                      </div>
+                    }
+                    <div class="property-card__feature">
+                      <app-lucide-icon name="ruler" />
+                      <span>{{ featuredPropertyArea(property) }}</span>
+                    </div>
+                  </div>
+
+                  <div class="property-card__footer">
+                    <div class="property-card__footer-owner">
+                      <span class="property-card__footer-owner-avatar" aria-hidden="true">
+                        @if (hasFeaturedPropertyOwnerAvatar(property)) {
+                          <img [src]="featuredPropertyOwnerAvatar(property)" [alt]="featuredPropertyOwnerName(property)" loading="lazy" />
+                        } @else {
+                          {{ featuredPropertyOwnerInitials(property) }}
+                        }
+                      </span>
+                      <div class="property-card__footer-owner-copy">
+                        <strong class="property-card__footer-owner-name">{{ featuredPropertyOwnerName(property) }}</strong>
+                      </div>
+                    </div>
+
+                    <div class="property-card__price-block">
+                      @if (isFeaturedPropertySale(property)) {
+                        <div class="property-card__price-stack">
+                          <strong class="property-card__price property-card__price--primary">
+                            <span>{{ featuredPropertyPriceParts(property.price).amount }}</span>
+                            <small>{{ featuredPropertyPriceParts(property.price).currency }}</small>
+                          </strong>
+
+                          <strong class="property-card__price property-card__price--secondary">
+                            <span>{{ featuredPropertyPricePerSquareMeter(property).amount }}</span>
+                            <small>{{ featuredPropertyPricePerSquareMeter(property).currency }}</small>
+                          </strong>
+                        </div>
+                      } @else {
+                        <strong class="property-card__price">
+                          <span>{{ featuredPropertyPriceParts(property.price).amount }}</span>
+                          <small>{{ featuredPropertyPriceParts(property.price).currency }}</small>
+                        </strong>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        }
+      } @else {
+        <div
+          class="featured-properties__carousel featured-reveal"
+          (mouseenter)="pauseFeaturedCarouselAutoplay()"
+          (mouseleave)="resumeFeaturedCarouselAutoplay()"
+          (focusin)="pauseFeaturedCarouselAutoplay()"
+          (focusout)="resumeFeaturedCarouselAutoplay()"
+        >
+          <div #featuredCarouselViewport class="featured-properties__viewport">
+            <div class="featured-properties__container">
+              @for (property of featuredProperties(); track property.id) {
+                <div class="featured-properties__slide featured-card">
+                  <article class="featured-property-card" [class.featured-property-card--sale]="isFeaturedPropertySale(property)">
+                    @if (property.featured) {
+                      <div class="featured-property-card__featured-ribbon" aria-label="Featured property">
+                        <span [attr.data-label]="'Featured'"></span>
+                      </div>
+                    }
+
+                    <div class="featured-property-card__surface">
+                      <div class="featured-property-card__media">
+                        @if (featuredPropertyStatusRibbon(property); as statusRibbon) {
+                          <div
+                            class="featured-property-card__status-band"
+                            [class.featured-property-card__status-band--reserved]="statusRibbon.tone === 'reserved'"
+                            [class.featured-property-card__status-band--sold]="statusRibbon.tone === 'sold'"
+                            [class.featured-property-card__status-band--rented]="statusRibbon.tone === 'rented'"
+                            aria-hidden="true"
+                          >
+                            <span>{{ statusRibbon.label }}</span>
+                          </div>
+                        }
+
+                        @if (hasFeaturedPropertyImage(property)) {
+                          <div class="featured-property-card__gallery-shell">
+                            <a
+                              class="featured-property-card__gallery-slide"
+                              [routerLink]="featuredPropertyPath(property)"
+                              [attr.aria-label]="'Open ' + property.title"
+                            >
+                              <img [src]="featuredPropertyImage(property)" [alt]="property.title" draggable="false" loading="lazy" />
+                            </a>
+
+                            <div
+                              class="featured-property-card__gallery-counter"
+                              [attr.aria-label]="'Property gallery includes ' + featuredPropertyImageCountLabel(property)"
+                            >
+                              <app-lucide-icon name="camera" />
+                              <span>{{ featuredPropertyImageCount(property) }}</span>
+                            </div>
+                          </div>
+                          <div class="featured-property-card__media-overlay"></div>
+                        } @else {
+                          <div class="featured-property-card__media-empty">
+                            <span class="featured-property-card__media-empty-icon" aria-hidden="true">
+                              <svg viewBox="0 0 24 24">
+                                <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                                <circle cx="9" cy="9" r="2"></circle>
+                                <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                              </svg>
+                            </span>
+                            <strong>No images available</strong>
+                            <span>This listing does not include a photo gallery yet.</span>
+                          </div>
+                        }
+
+                        <span class="featured-property-card__city-label">
+                          <app-lucide-icon name="map-pin" />
+                          <span>{{ property.city }}</span>
+                        </span>
+                      </div>
+
+                      <div class="featured-property-card__body">
+                        <h2>
+                          <a class="featured-property-card__title-link" [routerLink]="featuredPropertyPath(property)">{{ property.title }}</a>
+                        </h2>
+                        <p class="featured-property-card__description">{{ featuredPropertyExcerpt(property) }}</p>
+
+                        <div class="featured-property-card__features">
+                          @if (property.rooms !== null) {
+                            <div class="featured-property-card__feature">
+                              <app-lucide-icon name="bed-double" />
+                              <span>x {{ property.rooms }}</span>
+                            </div>
+                          }
+                          @if (property.bathrooms !== null) {
+                            <div class="featured-property-card__feature">
+                              <app-lucide-icon name="bath" />
+                              <span>x {{ property.bathrooms }}</span>
+                            </div>
+                          }
+                          <div class="featured-property-card__feature">
+                            <app-lucide-icon name="ruler" />
+                            <span>{{ featuredPropertyArea(property) }}</span>
+                          </div>
+                        </div>
+
+                        <div class="featured-property-card__footer">
+                          <div class="featured-property-card__footer-owner">
+                            <span class="featured-property-card__footer-owner-avatar" aria-hidden="true">
+                              @if (hasFeaturedPropertyOwnerAvatar(property)) {
+                                <img [src]="featuredPropertyOwnerAvatar(property)" [alt]="featuredPropertyOwnerName(property)" loading="lazy" />
+                              } @else {
+                                {{ featuredPropertyOwnerInitials(property) }}
+                              }
+                            </span>
+                            <div class="featured-property-card__footer-owner-copy">
+                              <strong class="featured-property-card__footer-owner-name">{{ featuredPropertyOwnerName(property) }}</strong>
+                            </div>
+                          </div>
+
+                          <div class="featured-property-card__price-block">
+                            @if (isFeaturedPropertySale(property)) {
+                              <div class="featured-property-card__price-stack">
+                                <strong class="featured-property-card__price featured-property-card__price--primary">
+                                  <span>{{ featuredPropertyPriceParts(property.price).amount }}</span>
+                                  <small>{{ featuredPropertyPriceParts(property.price).currency }}</small>
+                                </strong>
+
+                                <strong class="featured-property-card__price featured-property-card__price--secondary">
+                                  <span>{{ featuredPropertyPricePerSquareMeter(property).amount }}</span>
+                                  <small>{{ featuredPropertyPricePerSquareMeter(property).currency }}</small>
+                                </strong>
+                              </div>
+                            } @else {
+                              <strong class="featured-property-card__price">
+                                <span>{{ featuredPropertyPriceParts(property.price).amount }}</span>
+                                <small>{{ featuredPropertyPriceParts(property.price).currency }}</small>
+                              </strong>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              }
+            </div>
+          </div>
+
+          @if (featuredCarouselSnapIndexes().length > 1) {
+            <div class="featured-properties__dots featured-reveal" aria-label="Featured listings carousel pagination">
+              @for (dotIndex of featuredCarouselSnapIndexes(); track dotIndex) {
+                <button
+                  type="button"
+                  class="featured-properties__dot"
+                  [class.featured-properties__dot--active]="featuredCarouselSelectedIndex() === dotIndex"
+                  [attr.aria-label]="'Go to featured listing ' + (dotIndex + 1)"
+                  [attr.aria-current]="featuredCarouselSelectedIndex() === dotIndex ? 'true' : null"
+                  (click)="goToFeaturedCarouselSlide(dotIndex)"
+                ></button>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="section-wave section-wave--featured" aria-hidden="true">
+      <svg viewBox="0 0 1440 120" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+        <path d="M0,48 C180,22 430,28 620,54 C860,86 1100,92 1440,60 L1440,120 L0,120 Z"></path>
+      </svg>
+    </div>
+  </section>
+}
+
+<section
+  class="company-services"
+  aria-labelledby="company-services-title"
+  inView
+  (inViewChange)="companyInView.set($event)"
+  [@companySectionEnter]="companyInView() ? 'in' : 'out'"
+>
+  <div class="company-services__shell">
+    <div class="company-services__intro">
+      <p class="company-services__eyebrow company-reveal">About our agency</p>
+      <h2 id="company-services-title" class="company-services__title company-reveal">
+        Real estate services for buying, selling and renting in Poland
+      </h2>
+      <p class="company-services__lead company-reveal">
+        Our team supports apartments, houses, land plots and commercial property listings with pricing guidance,
+        marketing, documentation and day-to-day advisory for buyers, sellers, landlords and investors.
+      </p>
+    </div>
+
+    <div class="company-services__stage">
+      <ul class="company-services__grid" role="list">
+        @for (service of companyServices; track service.title) {
+          <li class="company-services__item company-service">
+            <span class="company-services__icon" aria-hidden="true">
+              <app-lucide-icon [name]="service.icon" />
+            </span>
+            <h3 class="company-services__item-title">{{ service.title }}</h3>
+            <p class="company-services__item-copy">{{ service.description }}</p>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</section>

@@ -7,11 +7,19 @@ export type LucideIconName =
   | 'bath'
   | 'badge-dollar-sign'
   | 'bed-double'
+  | 'calendar-clock'
   | 'camera'
   | 'check'
+  | 'chevron-left'
   | 'chevron-down'
   | 'chevron-up'
   | 'circle-dot'
+  | 'hand-coins'
+  | 'handshake'
+  | 'house-plus'
+  | 'key-round'
+  | 'list'
+  | 'log-out'
   | 'ruler'
   | 'ruler-dimension-line'
   | 'settings'
@@ -21,6 +29,8 @@ export type LucideIconName =
   | 'trash'
   | 'map-pin'
   | 'hash'
+  | 'printer'
+  | 'share-2'
   | 'user'
   | 'calendar-days'
   | 'calendar-range'
@@ -29,6 +39,9 @@ export type LucideIconName =
 @Component({
   selector: 'app-lucide-icon',
   standalone: true,
+  host: {
+    '[attr.data-icon]': 'name()'
+  },
   template: `
     <svg
       class="lucide-icon"
@@ -77,11 +90,22 @@ export type LucideIconName =
           <path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"></path>
           <circle cx="12" cy="13" r="3"></circle>
         }
+        @case ('calendar-clock') {
+          <path d="M16 14v2.2l1.6 1"></path>
+          <path d="M16 2v4"></path>
+          <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"></path>
+          <path d="M3 10h5"></path>
+          <path d="M8 2v4"></path>
+          <circle cx="16" cy="16" r="6"></circle>
+        }
         @case ('check') {
           <path d="m5 12 4.5 4.5L19 7"></path>
         }
         @case ('chevron-down') {
           <path d="m6 9 6 6 6-6"></path>
+        }
+        @case ('chevron-left') {
+          <path d="m15 18-6-6 6-6"></path>
         }
         @case ('chevron-up') {
           <path d="m18 15-6-6-6 6"></path>
@@ -89,6 +113,43 @@ export type LucideIconName =
         @case ('circle-dot') {
           <circle cx="12" cy="12" r="9"></circle>
           <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"></circle>
+        }
+        @case ('hand-coins') {
+          <path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"></path>
+          <path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"></path>
+          <path d="m2 16 6 6"></path>
+          <circle cx="16" cy="9" r="2.9"></circle>
+          <circle cx="6" cy="5" r="3"></circle>
+        }
+        @case ('handshake') {
+          <path d="m11 17 2 2a1 1 0 1 0 3-3"></path>
+          <path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"></path>
+          <path d="m21 3 1 11h-2"></path>
+          <path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"></path>
+          <path d="M3 4h8"></path>
+        }
+        @case ('house-plus') {
+          <path d="M12.35 21H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v2.35"></path>
+          <path d="M14.8 12.4A1 1 0 0 0 14 12h-4a1 1 0 0 0-1 1v8"></path>
+          <path d="M15 18h6"></path>
+          <path d="M18 15v6"></path>
+        }
+        @case ('key-round') {
+          <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path>
+          <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" stroke="none"></circle>
+        }
+        @case ('list') {
+          <path d="M3 5h.01"></path>
+          <path d="M3 12h.01"></path>
+          <path d="M3 19h.01"></path>
+          <path d="M8 5h13"></path>
+          <path d="M8 12h13"></path>
+          <path d="M8 19h13"></path>
+        }
+        @case ('log-out') {
+          <path d="m16 17 5-5-5-5"></path>
+          <path d="M21 12H9"></path>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
         }
         @case ('ruler') {
           <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
@@ -124,9 +185,10 @@ export type LucideIconName =
           <circle cx="11" cy="18" r="2"></circle>
         }
         @case ('sparkles') {
-          <path d="M12 3 13.6 7.4 18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"></path>
-          <path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14z"></path>
-          <path d="m5 14 .8 2.2L8 17l-2.2.8L5 20l-.8-2.2L2 17l2.2-.8L5 14z"></path>
+          <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path>
+          <path d="M20 2v4"></path>
+          <path d="M22 4h-4"></path>
+          <circle cx="4" cy="20" r="2"></circle>
         }
         @case ('star') {
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
@@ -134,6 +196,18 @@ export type LucideIconName =
         @case ('map-pin') {
           <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path>
           <circle cx="12" cy="10" r="3"></circle>
+        }
+        @case ('printer') {
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+          <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path>
+          <rect x="6" y="14" width="12" height="8" rx="1"></rect>
+        }
+        @case ('share-2') {
+          <circle cx="18" cy="5" r="3"></circle>
+          <circle cx="6" cy="12" r="3"></circle>
+          <circle cx="18" cy="19" r="3"></circle>
+          <line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line>
+          <line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line>
         }
         @case ('hash') {
           <line x1="4" x2="20" y1="9" y2="9"></line>
@@ -166,21 +240,26 @@ export type LucideIconName =
           <path d="M8 18h5"></path>
         }
         @case ('building-2') {
-          <path d="M6 22V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v18"></path>
-          <path d="M6 12H4a1 1 0 0 0-1 1v9"></path>
-          <path d="M18 9h2a1 1 0 0 1 1 1v12"></path>
-          <path d="M10 6h4"></path>
-          <path d="M10 10h4"></path>
-          <path d="M10 14h4"></path>
-          <path d="M10 18h4"></path>
+          <path d="M10 12h4"></path>
+          <path d="M10 8h4"></path>
+          <path d="M14 21v-3a2 2 0 0 0-4 0v3"></path>
+          <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"></path>
+          <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"></path>
         }
       }
     </svg>
   `,
   styles: [`
+    :host {
+      display: inline-flex;
+      flex: 0 0 auto;
+      line-height: 0;
+    }
+
     .lucide-icon {
-      width: 1.05rem;
-      height: 1.05rem;
+      width: var(--lucide-size, 1.05rem);
+      height: var(--lucide-size, 1.05rem);
+      stroke-width: var(--lucide-stroke-width, 2);
       display: block;
       flex: 0 0 auto;
     }

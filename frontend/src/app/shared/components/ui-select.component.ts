@@ -82,6 +82,10 @@ export type UiSelectOption<T extends UiSelectValue = UiSelectValue> = {
       width: 100%;
     }
 
+    .ui-select--open {
+      z-index: 60;
+    }
+
     .ui-select--inline {
       width: auto;
     }
@@ -94,7 +98,7 @@ export type UiSelectOption<T extends UiSelectValue = UiSelectValue> = {
       width: 100%;
       min-height: 3.1rem;
       padding: 0.8rem 1.1rem 0.8rem 1rem;
-      border: 1px solid rgba(148, 163, 184, 0.28);
+      border: 1px solid var(--ui-select-border-color, rgba(148, 163, 184, 0.28));
       border-radius: 16px;
       background: #ffffff;
       color: #172033;
@@ -109,7 +113,7 @@ export type UiSelectOption<T extends UiSelectValue = UiSelectValue> = {
 
     .ui-select__trigger:hover,
     .ui-select--open .ui-select__trigger {
-      border-color: rgba(37, 99, 235, 0.44);
+      border-color: var(--ui-select-border-active-color, rgba(197, 154, 107, 0.44));
       box-shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
     }
 
@@ -142,7 +146,7 @@ export type UiSelectOption<T extends UiSelectValue = UiSelectValue> = {
       overflow-y: auto;
       overscroll-behavior: contain;
       padding: 0.35rem 0;
-      border: 1px solid rgba(226, 232, 240, 0.94);
+      border: 1px solid var(--ui-select-panel-border-color, rgba(226, 232, 240, 0.94));
       border-radius: 18px;
       background: #ffffff;
       box-shadow: 0 16px 36px rgba(15, 23, 42, 0.1);
@@ -186,7 +190,7 @@ export type UiSelectOption<T extends UiSelectValue = UiSelectValue> = {
 
     .ui-select__option:hover,
     .ui-select__option--selected {
-      background: #f8fafc;
+      background: var(--color-surface-muted, #f3f7f5);
     }
 
     .ui-select__option--selected {
@@ -358,6 +362,16 @@ export class UiSelectComponent implements ControlValueAccessor, OnChanges {
     if (this.isOpen) {
       this.opensUpward = this.resolveOpenUpward();
     }
+  }
+
+  @HostListener('window:scroll')
+  handleWindowScroll(): void {
+    if (!this.isOpen) {
+      return;
+    }
+
+    this.isOpen = false;
+    this.onTouched();
   }
 
   private resolvedValue(): UiSelectValue {
